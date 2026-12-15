@@ -84,13 +84,7 @@ After the first deployment, add these as **Worker secrets** for `mudamburi-pharm
 - `SESSION_SECRET` — generate a long random value, for example with `openssl rand -base64 48`.
 - `ADMIN_SETUP_TOKEN` — a separate, long, one-time setup value.
 
-You can also set a secret from the terminal with:
-
-```bash
-npx cf workers secrets update GOOGLE_CLIENT_ID --worker mudamburi-pharmacy
-```
-
-The CLI prompts for the secret value. Repeat for each secret. Never place production secrets in Git, source files or the public website.
+Use Cloudflare Dashboard to create the four secrets together. This avoids accidentally replacing the Worker’s existing secret set when updating one secret at a time with CLI tooling. Keep all secret values out of Git and the public website.
 
 ## Google sign-in
 
