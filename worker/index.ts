@@ -23,6 +23,12 @@ const GOOGLE_JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+function toArrayBuffer(value: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(value.byteLength);
+  copy.set(value);
+  return copy.buffer as ArrayBuffer;
+}
+
 function json(data: unknown, status = 200, headers?: HeadersInit): Response {
   const h = new Headers(headers);
   h.set("content-type", "application/json; charset=utf-8");
@@ -60,7 +66,7 @@ function cookie(name: string, value: string, maxAge: number): string {
 async function signSession(userId: string, env: Env): Promise<string> {
   const payload = encodeBase64Url(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7 }));
   const key = await crypto.subtle.importKey("raw", encoder.encode(env.SESSION_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(payload));
+  const signature = await crypto.subtle.sign("HMAC", key, toArrayBuffer(encoder.encode(payload)));
   return payload + "." + encodeBase64Url(new Uint8Array(signature));
 }
 
@@ -71,7 +77,7 @@ async function sessionUserId(request: Request, env: Env): Promise<string | null>
   if (!payload || !signature) return null;
   try {
     const key = await crypto.subtle.importKey("raw", encoder.encode(env.SESSION_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-    const valid = await crypto.subtle.verify("HMAC", key, decodeBase64Url(signature), encoder.encode(payload));
+    const valid = await crypto.subtle.verify("HMAC", key, toArrayBuffer(decodeBase64Url(signature)), toArrayBuffer(encoder.encode(payload)));
     if (!valid) return null;
     const data = JSON.parse(decoder.decode(decodeBase64Url(payload))) as { sub: string; exp: number };
     if (!data.sub || data.exp < Math.floor(Date.now() / 1000)) return null;
