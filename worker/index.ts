@@ -410,7 +410,10 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (path === "/api/assistant" && method === "POST") return handleAssistant(request, env);
   if (path === "/api/chat/thread" && method === "GET") return handleChatThread(request, env);
   const socketMatch = path.match(/^\/api\/chat\/ws\/([a-f0-9-]+)$/i);
-  if (socketMatch && method === "GET") {\n    const chatRooms = (ctx as ExecutionContext & { exports: { ChatRoom: DurableObjectNamespace } }).exports.ChatRoom;\n    return handleChatSocket(request, env, socketMatch[1], chatRooms);\n  }
+  if (socketMatch && method === "GET") {
+    const chatRooms = (ctx as ExecutionContext & { exports: { ChatRoom: DurableObjectNamespace } }).exports.ChatRoom;
+    return handleChatSocket(request, env, socketMatch[1], chatRooms);
+  }
   if (path === "/api/admin/bootstrap" && method === "POST") return handleAdminBootstrap(request, env);
   if (path === "/api/admin/hours" && method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
@@ -462,9 +465,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
-      return await route(request, env);
+      return await route(request, env, ctx);
     } catch (error) {
       console.error("Mudamburi request failed:", error);
       return json({ error: "Something went wrong. Please try again." }, 500);
