@@ -116,10 +116,10 @@ The first valid claim becomes the sole administrator. The database enforces one 
 
 The repository includes a GitHub Actions workflow that runs the TypeScript check and production build on pushes to `main`. To enable automatic deployment, add these GitHub repository Actions secrets:
 
-- `CLOUDFLARE_API_TOKEN` — a Cloudflare API token with the permissions needed to deploy Workers and manage the project's D1, R2 and Durable Object resources.
-- `CLOUDFLARE_ACCOUNT_ID` — your Cloudflare account ID.
+- `CLOUDFLARE_API_TOKEN` — a current Cloudflare **User API Token** (typically begins `cfut_`) or **Account API Token** (begins `cfat_`). The global API key is not supported by the Cloudflare `cf` CLI. The token must be active and scoped to the same account. Grant Account Settings:Read, Workers Scripts:Admin (or the required Worker deployment permissions), D1:Edit, Workers R2 Storage:Edit and Workers AI:Edit as needed for the bindings. If attaching domain routes, also grant Workers Routes:Edit for the relevant zone. Exact permission labels can vary between user-token and account-token screens.
+- `CLOUDFLARE_ACCOUNT_ID` — the ID of the same Cloudflare account selected in the token's scope.
 
-When those two deployment secrets are absent, CI still checks and builds the site but skips the deployment step. Keep the application secrets in Cloudflare Worker Secrets rather than adding them to GitHub.
+The workflow now verifies the token type and active status, then checks that it can access the configured account, before running `cf deploy`. It does not print the token. When either deployment secret is absent, CI still checks and builds the site but skips deployment. Keep the application secrets in Cloudflare Worker Secrets rather than adding them to GitHub.
 
 ## Custom domain
 
