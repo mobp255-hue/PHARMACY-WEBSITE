@@ -284,6 +284,7 @@ async function handleChatSocket(request: Request, env: Env, threadId: string): P
   const headers = new Headers(request.headers);
   headers.set("x-chat-actor-id", auth.id);
   headers.set("x-chat-actor-role", auth.isAdmin ? "admin" : "customer");
+  headers.set("x-chat-thread-id", threadId);
   return stub.fetch(new Request(request, { headers }));
 }
 
@@ -422,6 +423,19 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
     return handleDeletePost(request, env, deleteMatch[1]);
   }
+  const adminChatMatch = path.match(/^\\/api\\/admin\\/chat\\/([a-f0-9-]+)$/i);
+  if (adminChatMatch && method === "GET") {
+    const admin = await requireAdmin(request, env);
+    if (admin instanceof Response) return admin;
+    const threadId = adminChatMatch[1];
+    const thread = await env.DB.prepare("SELECT id FROM chat_threads WHERE id = ?").bind(threadId).first();
+    if (!thread) return json({ error: "Chat not found." }, 404);
+    const rows = await env.DB.prepare("SELECT id, user_id, sender_role, body, created_at FROM chat_messages WHERE thread_id = ? ORDER BY created_at ASC LIMIT 100")
+      .bind(threadId).all();
+    return json({ threadId, messages: (rows.results ?? []).map((row: Record<string, unknown>) => ({
+      id: row.id, userId: row.user_id, role: row.sender_role, body: row.body, createdAt: row.created_at
+    })) });
+  }
   if (path === "/api/admin/chats" && method === "GET") return handleAdminChats(request, env);
 
   const mediaMatch = path.match(/^\/media\/(.+)$/);
@@ -464,19 +478,19 @@ export class ChatRoom {
     const client = pair[0];
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ userId, role } satisfies ChatAttachment);
+    server.serializeAttachment({ userId, role, threadId: request.headers.get("x-chat-thread-id") ?? "" } satisfies ChatAttachment);
     return new Response(null, { status: 101, webSocket: client });
   }
 
   async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
     try {
       const attachment = socket.deserializeAttachment() as ChatAttachment | null;
-      if (!attachment) return;
+      if (!attachment || !("threadId" in attachment) || !attachment.threadId) return;
       const raw = typeof message === "string" ? message : decoder.decode(message);
       const parsed = JSON.parse(raw) as { body?: string };
       const body = String(parsed.body ?? "").trim().slice(0, 1800);
       if (!body) return;
-      const threadId = this.ctx.id.toString();
+      const threadId = String((attachment as ChatAttachment & { threadId?: string }).threadId ?? "");
       const id = crypto.randomUUID();
       const createdAt = new Date().toISOString();
       await this.env.DB.prepare(
