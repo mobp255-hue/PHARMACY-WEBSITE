@@ -273,6 +273,7 @@ async function handleChatThread(request: Request, env: Env): Promise<Response> {
 }
 
 async function handleChatSocket(request: Request, env: Env, threadId: string): Promise<Response> {
+  if (!sameOrigin(request)) return json({ error: "Chat connection origin could not be verified." }, 403);
   const auth = await requireUser(request, env);
   if (auth instanceof Response) return auth;
   if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return json({ error: "WebSocket upgrade required." }, 426);
