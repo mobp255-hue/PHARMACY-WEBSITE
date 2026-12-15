@@ -129,9 +129,7 @@ function ProfileModal({ user, onSaved, onClose }: { user: User; onSaved: (user: 
 
 function AssistantPanel({ onClose }: { onClose: () => void }) {
   const [messages, setMessages] = useState<Message[]>([
-    { id: "welcome", userId: "assistant", role: "assistant", body: "Hello. I’m the Mudamburi Pharmacy information assistant. Ask me about how medicines work, common side effects, storage or what to discuss with a pharmacist.
-
-I can share general information, but I can’t diagnose or prescribe." }
+    { id: "welcome", userId: "assistant", role: "assistant", body: "Hello. I’m the Mudamburi Pharmacy information assistant. Ask me about how medicines work, common side effects, storage or what to discuss with a pharmacist.\n\nI can share general information, but I can’t diagnose or prescribe." }
   ]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
