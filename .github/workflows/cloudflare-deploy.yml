@@ -84,7 +84,13 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/$account")"
 
           if [[ "$account_http" != "200" ]] || [[ "$(jq -r '.success // false' /tmp/cf-account-check.json)" != "true" ]]; then
-            echo "::error::The token is active, but it cannot read the Cloudflare account configured in CLOUDFLARE_ACCOUNT_ID. Check the account ID and add Account Settings:Read permission for that account."
+            error_code="$(jq -r '.errors[0].code // empty' /tmp/cf-account-check.json)"
+            error_message="$(jq -r '.errors[0].message // empty' /tmp/cf-account-check.json)"
+            if [[ "$error_code" == "9109" || "$error_message" == *"Cannot use the access token from location"* ]]; then
+              echo "::error::The token is valid, but its Client IP Address Filtering blocks GitHub Actions. Edit this token in Cloudflare and remove the IP allow-list/restriction, then rerun the workflow. GitHub-hosted runner IP addresses are not fixed."
+            else
+              echo "::error::The token is active, but it cannot access the Cloudflare account configured in CLOUDFLARE_ACCOUNT_ID. Check that the account ID matches the account selected in the token's resource scope and that the token has the required account permissions."
+            fi
             jq -r '.errors[]? | "Cloudflare error \(.code): \(.message)"' /tmp/cf-account-check.json || true
             exit 1
           fi
