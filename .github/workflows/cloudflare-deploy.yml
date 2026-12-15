@@ -37,27 +37,47 @@ jobs:
           token="$CLOUDFLARE_API_TOKEN"
           account="$CLOUDFLARE_ACCOUNT_ID"
 
+          verify_token() {
+            local url="$1"
+            local output="$2"
+            local http
+            http="$(curl --silent --show-error --output "$output" --write-out '%{http_code}' \
+              --header "Authorization: Bearer $token" "$url")"
+            [[ "$http" == "200" ]] && \
+              [[ "$(jq -r '.success // false' "$output")" == "true" ]] && \
+              [[ "$(jq -r '.result.status // empty' "$output")" == "active" ]]
+          }
+
           if [[ "$token" == cfat_* ]]; then
-            verify_url="https://api.cloudflare.com/client/v4/accounts/${account}/tokens/verify"
             token_type="account-owned"
+            verify_url="https://api.cloudflare.com/client/v4/accounts/$account/tokens/verify"
+            if ! verify_token "$verify_url" /tmp/cf-token-verify.json; then
+              echo "::error::Cloudflare rejected the account-owned token. Create a fresh Account API Token for this exact account and update CLOUDFLARE_API_TOKEN."
+              jq -r '.errors[]? | "Cloudflare error \(.code): \(.message)"' /tmp/cf-token-verify.json || true
+              exit 1
+            fi
           elif [[ "$token" == cfut_* ]]; then
-            verify_url="https://api.cloudflare.com/client/v4/user/tokens/verify"
             token_type="user"
+            verify_url="https://api.cloudflare.com/client/v4/user/tokens/verify"
+            if ! verify_token "$verify_url" /tmp/cf-token-verify.json; then
+              echo "::error::Cloudflare rejected the User API Token. Create a fresh active User API Token and update CLOUDFLARE_API_TOKEN."
+              jq -r '.errors[]? | "Cloudflare error \(.code): \(.message)"' /tmp/cf-token-verify.json || true
+              exit 1
+            fi
           else
-            echo "::error::The GitHub secret does not look like a current Cloudflare API token. Use a User API Token beginning cfut_ or an Account API Token beginning cfat_. A Global API Key is not supported by the cf CLI."
-            exit 1
+            # Also support older tokens without the newer cfut_/cfat_ prefixes.
+            if verify_token "https://api.cloudflare.com/client/v4/user/tokens/verify" /tmp/cf-token-verify.json; then
+              token_type="user"
+            elif verify_token "https://api.cloudflare.com/client/v4/accounts/$account/tokens/verify" /tmp/cf-token-verify.json; then
+              token_type="account-owned"
+            else
+              echo "::error::Neither Cloudflare token verification endpoint accepted CLOUDFLARE_API_TOKEN. It may be a Global API Key, an expired/revoked token, or a copied value with extra characters. The cf CLI does not support Global API Keys."
+              jq -r '.errors[]? | "Cloudflare error \(.code): \(.message)"' /tmp/cf-token-verify.json || true
+              exit 1
+            fi
           fi
 
-          echo "Verifying Cloudflare $token_type token (secret value will not be printed)..."
-          verify_http="$(curl --silent --show-error --output /tmp/cf-token-verify.json --write-out '%{http_code}' \
-            --header "Authorization: Bearer $token" "$verify_url")"
-
-          if [[ "$verify_http" != "200" ]] || [[ "$(jq -r '.success // false' /tmp/cf-token-verify.json)" != "true" ]] || [[ "$(jq -r '.result.status // empty' /tmp/cf-token-verify.json)" != "active" ]]; then
-            echo "::error::Cloudflare rejected the token verification (HTTP $verify_http). Replace CLOUDFLARE_API_TOKEN with a newly generated, active API token. Do not use your Global API Key."
-            jq -r '.errors[]? | "Cloudflare error \(.code): \(.message)"' /tmp/cf-token-verify.json || true
-            exit 1
-          fi
-          echo "Token is active."
+          echo "Cloudflare $token_type token is active (secret value will not be printed)."
 
           account_http="$(curl --silent --show-error --output /tmp/cf-account-check.json --write-out '%{http_code}' \
             --header "Authorization: Bearer $token" \
