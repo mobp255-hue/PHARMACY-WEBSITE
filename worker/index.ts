@@ -3,7 +3,9 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 
 export interface Env {
   DB: D1Database;
-  MEDIA: R2Bucket;
+  IMAGEKIT_PRIVATE_KEY: string;
+  IMAGEKIT_PUBLIC_KEY: string;
+  IMAGEKIT_URL_ENDPOINT: string;
   AI: Ai;
   ASSETS: Fetcher;
   GOOGLE_CLIENT_ID: string;
@@ -218,6 +220,22 @@ async function handleGoogleCallback(request: Request, env: Env): Promise<Respons
   }
 }
 
+function parseImageKitMedia(value: string | null, env: Env): { fileId: string; url: string } | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value) as { provider?: string; fileId?: string; url?: string };
+    if (parsed.provider !== "imagekit" || typeof parsed.fileId !== "string" ||
+        !/^[A-Za-z0-9_-]{8,128}$/.test(parsed.fileId) || typeof parsed.url !== "string") return null;
+    const url = new URL(parsed.url);
+    const endpoint = new URL(env.IMAGEKIT_URL_ENDPOINT);
+    const endpointPath = endpoint.pathname.replace(/\/$/, "");
+    if (url.origin !== endpoint.origin || !url.pathname.startsWith(endpointPath + "/")) return null;
+    return { fileId: parsed.fileId, url: url.toString() };
+  } catch {
+    return null;
+  }
+}
+
 async function publicContent(env: Env): Promise<Response> {
   const [hoursRow, posts] = await Promise.all([
     env.DB.prepare("SELECT hours_json, updated_at FROM site_hours WHERE id = 1").first<{ hours_json: string; updated_at: string }>(),
@@ -227,7 +245,7 @@ async function publicContent(env: Env): Promise<Response> {
   try { hours = hoursRow?.hours_json ? JSON.parse(hoursRow.hours_json) : []; } catch { hours = []; }
   const items = (posts.results ?? []).map((item: Record<string, unknown>) => ({
     id: item.id, title: item.title, body: item.body, kind: item.kind,
-    mediaType: item.media_type, mediaUrl: item.media_key ? "/media/" + encodeURIComponent(String(item.media_key)) : null,
+    mediaType: item.media_type, mediaUrl: parseImageKitMedia(item.media_key ? String(item.media_key) : null, env)?.url ?? null,
     createdAt: item.created_at
   }));
   return json({ hours, hoursUpdatedAt: hoursRow?.updated_at ?? null, posts: items });
@@ -335,25 +353,30 @@ async function handleUpdateHours(request: Request, env: Env): Promise<Response> 
   return json({ ok: true });
 }
 
-async function handleUpload(request: Request, env: Env): Promise<Response> {
+async function handleUploadAuth(request: Request, env: Env): Promise<Response> {
   const admin = await requireAdmin(request, env);
   if (admin instanceof Response) return admin;
-  const form = await request.formData();
-  const file = form.get("file");
-  if (!(file instanceof File)) return json({ error: "Choose a photo, video or audio file." }, 400);
-  const allowed = new Map([
-    ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"],
-    ["video/mp4", "mp4"], ["video/webm", "webm"],
-    ["audio/mpeg", "mp3"], ["audio/mp4", "m4a"], ["audio/ogg", "ogg"], ["audio/wav", "wav"]
-  ]);
-  const extension = allowed.get(file.type);
-  if (!extension) return json({ error: "Supported formats: JPG, PNG, WebP, MP4, WebM, MP3, M4A, OGG and WAV." }, 415);
-  if (file.size > 24 * 1024 * 1024) return json({ error: "The maximum upload size is 24 MB." }, 413);
-  const key = "posts/" + crypto.randomUUID() + "." + extension;
-  await env.MEDIA.put(key, file.stream(), {
-    httpMetadata: { contentType: file.type, cacheControl: "public, max-age=86400" }
+  if (!env.IMAGEKIT_PRIVATE_KEY || !env.IMAGEKIT_PUBLIC_KEY || !env.IMAGEKIT_URL_ENDPOINT) {
+    return json({ error: "Image uploads are not configured yet. Please contact the site administrator." }, 503);
+  }
+  const token = crypto.randomUUID();
+  const expire = Math.floor(Date.now() / 1000) + 5 * 60;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(env.IMAGEKIT_PRIVATE_KEY),
+    { name: "HMAC", hash: "SHA-1" },
+    false,
+    ["sign"]
+  );
+  const signed = await crypto.subtle.sign("HMAC", key, toArrayBuffer(encoder.encode(token + expire)));
+  const signature = Array.from(new Uint8Array(signed), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return json({
+    token,
+    expire,
+    signature,
+    publicKey: env.IMAGEKIT_PUBLIC_KEY,
+    folder: "/mudamburi-pharmacy/posts"
   });
-  return json({ key, mediaType: file.type, url: "/media/" + encodeURIComponent(key) });
 }
 
 async function handleCreatePost(request: Request, env: Env): Promise<Response> {
@@ -365,7 +388,7 @@ async function handleCreatePost(request: Request, env: Env): Promise<Response> {
   const kind = body.kind === "announcement" ? "announcement" : "news";
   const mediaKey = body.mediaKey ? String(body.mediaKey) : null;
   if (!title) return json({ error: "A title is required." }, 400);
-  if (mediaKey && !mediaKey.startsWith("posts/")) return json({ error: "Invalid media reference." }, 400);
+  if (mediaKey && !parseImageKitMedia(mediaKey, env)) return json({ error: "Invalid ImageKit media reference." }, 400);
   const id = crypto.randomUUID();
   await env.DB.prepare(
     "INSERT INTO news_posts (id, title, body, kind, media_key, media_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
@@ -377,7 +400,17 @@ async function handleDeletePost(request: Request, env: Env, id: string): Promise
   const admin = await requireAdmin(request, env);
   if (admin instanceof Response) return admin;
   const post = await env.DB.prepare("SELECT media_key FROM news_posts WHERE id = ?").bind(id).first<{ media_key: string | null }>();
-  if (post?.media_key) await env.MEDIA.delete(post.media_key);
+  const media = parseImageKitMedia(post?.media_key ?? null, env);
+  if (media) {
+    const authorization = "Basic " + btoa(env.IMAGEKIT_PRIVATE_KEY + ":");
+    const response = await fetch("https://api.imagekit.io/v1/files/" + encodeURIComponent(media.fileId), {
+      method: "DELETE",
+      headers: { authorization }
+    });
+    if (!response.ok && response.status !== 404) {
+      return json({ error: "The media file could not be deleted from ImageKit. The post was kept." }, 502);
+    }
+  }
   await env.DB.prepare("DELETE FROM news_posts WHERE id = ?").bind(id).run();
   return json({ ok: true });
 }
@@ -420,9 +453,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
     return handleUpdateHours(request, env);
   }
-  if (path === "/api/admin/upload" && method === "POST") {
+  if (path === "/api/admin/upload-auth" && method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
-    return handleUpload(request, env);
+    return handleUploadAuth(request, env);
   }
   if (path === "/api/admin/news" && method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
@@ -447,19 +480,6 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     })) });
   }
   if (path === "/api/admin/chats" && method === "GET") return handleAdminChats(request, env);
-
-  const mediaMatch = path.match(/^\/media\/(.+)$/);
-  if (mediaMatch && method === "GET") {
-    const key = decodeURIComponent(mediaMatch[1]);
-    if (!key.startsWith("posts/")) return new Response("Not found", { status: 404 });
-    const object = await env.MEDIA.get(key);
-    if (!object) return new Response("Not found", { status: 404 });
-    const headers = new Headers();
-    object.writeHttpMetadata(headers);
-    headers.set("etag", object.httpEtag);
-    headers.set("cache-control", "public, max-age=86400");
-    return new Response(object.body, { headers });
-  }
 
   if (path.startsWith("/api/")) return json({ error: "API route not found." }, 404);
   return env.ASSETS.fetch(request);
