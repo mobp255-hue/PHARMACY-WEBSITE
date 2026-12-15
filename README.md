@@ -119,10 +119,10 @@ The first valid claim becomes the sole administrator. The database enforces one 
 
 The repository includes a GitHub Actions workflow that runs the TypeScript check and production build on pushes to `main`. To enable automatic deployment, add these GitHub repository Actions secrets:
 
-- `CLOUDFLARE_API_TOKEN` — a current Cloudflare **User API Token** (typically begins `cfut_`) or **Account API Token** (begins `cfat_`). The global API key is not supported by the Cloudflare `cf` CLI. The token must be active and scoped to the same account. Grant Account Settings:Read, Workers Scripts:Admin (or the required Worker deployment permissions), D1:Edit, Workers R2 Storage:Edit and Workers AI:Edit as needed for the bindings. If attaching domain routes, also grant Workers Routes:Edit for the relevant zone. Exact permission labels can vary between user-token and account-token screens.
+- `CLOUDFLARE_API_TOKEN` — a current Cloudflare **User API Token** (typically begins `cfut_`) or **Account API Token** (begins `cfat_`). The global API key is not supported by the Cloudflare `cf` CLI. The token must be active and scoped to the same account. Grant Account Settings:Read, Workers Scripts:Admin (or the required Worker deployment permissions), D1:Edit, Workers AI:Edit as needed for the bindings. If attaching domain routes, also grant Workers Routes:Edit for the relevant zone. Exact permission labels can vary between user-token and account-token screens.
 - `CLOUDFLARE_ACCOUNT_ID` — the ID of the same Cloudflare account selected in the token's scope.
 
-The workflow verifies the token type and active status, then checks access to the configured account before running `cf deploy`. It does not print the token. **Do not apply Client IP Address Filtering to the deployment token unless you can reliably allow GitHub's hosted runner egress addresses**; those addresses are not fixed, and Cloudflare will reject deployment requests when the runner IP is outside the token's allow-list. The token verification endpoint does not apply IP filtering, so a token can verify as active while other API requests are blocked. When either deployment secret is absent, CI still checks and builds the site but skips deployment. Keep the application secrets in Cloudflare Worker Secrets rather than adding them to GitHub.
+The workflow verifies the token type and active status, then checks access to the configured account before running `cf deploy`. It does not print the token. **Do not apply Client IP Address Filtering to the deployment token unless you can reliably allow GitHub's hosted runner egress addresses**; those addresses are not fixed, and Cloudflare will reject deployment requests when the runner IP is outside the token's allow-list. The token verification endpoint does not apply IP filtering, so a token can verify as active while other API requests are blocked. When either deployment secret is absent, CI still checks and builds the site but skips deployment. GitHub Actions secrets are the secure deployment handoff: the workflow writes them to a temporary, permission-restricted file and Cloudflare installs them as Worker secrets. Never put secret values in source files or frontend code.
 
 ## Custom domain
 
@@ -144,5 +144,4 @@ npm run build
 npm run dev
 npm run deploy
 npx cf d1 list --name mudamburi-pharmacy
-npx cf r2 buckets list
 ```
