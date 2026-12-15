@@ -3,9 +3,10 @@
   "name": "mudamburi-pharmacy",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-15",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "assets": {
-    "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application"
   },
@@ -25,18 +26,25 @@
   ],
   "durable_objects": {
     "bindings": [
-      { "name": "CHAT_ROOMS", "class_name": "ChatRoom" }
+      {
+        "name": "CHAT_ROOMS",
+        "class_name": "ChatRoom"
+      }
     ]
   },
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["ChatRoom"]
+      "new_sqlite_classes": [
+        "ChatRoom"
+      ]
     }
   ],
   "ai": {
     "binding": "AI",
     "remote": true
   },
-  "observability": { "enabled": true }
+  "observability": {
+    "enabled": true
+  }
 }
