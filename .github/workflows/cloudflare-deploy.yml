@@ -98,4 +98,38 @@ jobs:
 
       - name: Deploy to Cloudflare Workers
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
-        run: npx cf deploy
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          ADMIN_SETUP_TOKEN: ${{ secrets.ADMIN_SETUP_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+
+          required=(GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET SESSION_SECRET ADMIN_SETUP_TOKEN)
+          missing=()
+          for name in "${required[@]}"; do
+            if [[ -z "${!name:-}" ]]; then
+              missing+=("$name")
+            fi
+          done
+
+          if (( ${#missing[@]} > 0 )); then
+            printf '::error::Missing GitHub Actions secrets: %s. Add them in Settings > Secrets and variables > Actions before deploying.\n' "${missing[*]}"
+            exit 1
+          fi
+
+          secrets_file="$(mktemp)"
+          chmod 600 "$secrets_file"
+          trap 'rm -f "$secrets_file"' EXIT
+
+          node --input-type=commonjs -e '
+            const fs = require("node:fs");
+            const keys = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "SESSION_SECRET", "ADMIN_SETUP_TOKEN"];
+            const secrets = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+            fs.writeFileSync(process.argv[1], JSON.stringify(secrets), { mode: 0o600 });
+          ' "$secrets_file"
+
+          npx cf deploy --secrets-file "$secrets_file"
