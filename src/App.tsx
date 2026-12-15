@@ -265,8 +265,30 @@ function AdminPanel({ user, posts, hours, onClose, onRefresh }: {
     try {
       let uploaded: { key: string; mediaType: string } | null = null;
       if (media) {
-        const form = new FormData(); form.append("file", media);
-        uploaded = await api("/api/admin/upload", { method: "POST", body: form });
+        if (media.size > 24 * 1024 * 1024) throw new Error("The maximum upload size is 24 MB on the current media plan.");
+        const auth = await api<{ token: string; expire: number; signature: string; publicKey: string; folder: string }>(
+          "/api/admin/upload-auth",
+          { method: "POST", body: JSON.stringify({}) }
+        );
+        const form = new FormData();
+        form.append("file", media);
+        form.append("fileName", media.name);
+        form.append("token", auth.token);
+        form.append("expire", String(auth.expire));
+        form.append("signature", auth.signature);
+        form.append("publicKey", auth.publicKey);
+        form.append("folder", auth.folder);
+        form.append("useUniqueFileName", "true");
+        form.append("overwriteFile", "false");
+        const response = await fetch("https://upload.imagekit.io/api/v1/files", { method: "POST", body: form });
+        const result = await response.json() as { fileId?: string; url?: string; message?: string; error?: { message?: string } };
+        if (!response.ok || !result.fileId || !result.url) {
+          throw new Error(result.message ?? result.error?.message ?? "ImageKit could not upload this file.");
+        }
+        uploaded = {
+          key: JSON.stringify({ provider: "imagekit", fileId: result.fileId, url: result.url }),
+          mediaType: media.type
+        };
       }
       await api("/api/admin/news", { method: "POST", body: JSON.stringify({ title, body, kind, mediaKey: uploaded?.key, mediaType: uploaded?.mediaType }) });
       setTitle(""); setBody(""); setMedia(null); setNotice(kind === "news" ? "News published." : "Announcement published."); await onRefresh();
@@ -324,7 +346,7 @@ function AdminPanel({ user, posts, hours, onClose, onRefresh }: {
           <div>{selectedThread ? <LiveChatPanel user={user} threadId={selectedThread} adminMode inline onClose={() => setSelectedThread("")} /> : <div className="chat-select-empty"><MessageCircle size={28} /><strong>Select a conversation</strong><span>Choose a customer on the left to reply.</span></div>}</div>
         </div>}
       </div>
-      <div className="admin-footer"><span><LockKeyhole size={14} /> Changes are saved to Cloudflare D1 and R2.</span><button onClick={onClose}>Close dashboard</button></div>
+      <div className="admin-footer"><span><LockKeyhole size={14} /> Changes are saved to Cloudflare D1 and ImageKit.</span><button onClick={onClose}>Close dashboard</button></div>
     </motion.div>
   </div>;
 }
