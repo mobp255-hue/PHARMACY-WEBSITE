@@ -17,14 +17,59 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
       - name: Install dependencies
         run: npm install
+
       - name: Type-check and build
         run: npm run build
+
+      - name: Check Cloudflare credentials
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$CLOUDFLARE_API_TOKEN"
+          account="$CLOUDFLARE_ACCOUNT_ID"
+
+          if [[ "$token" == cfat_* ]]; then
+            verify_url="https://api.cloudflare.com/client/v4/accounts/${account}/tokens/verify"
+            token_type="account-owned"
+          elif [[ "$token" == cfut_* ]]; then
+            verify_url="https://api.cloudflare.com/client/v4/user/tokens/verify"
+            token_type="user"
+          else
+            echo "::error::The GitHub secret does not look like a current Cloudflare API token. Use a User API Token beginning cfut_ or an Account API Token beginning cfat_. A Global API Key is not supported by the cf CLI."
+            exit 1
+          fi
+
+          echo "Verifying Cloudflare $token_type token (secret value will not be printed)..."
+          verify_http="$(curl --silent --show-error --output /tmp/cf-token-verify.json --write-out '%{http_code}' \
+            --header "Authorization: Bearer $token" "$verify_url")"
+
+          if [[ "$verify_http" != "200" ]] || [[ "$(jq -r '.success // false' /tmp/cf-token-verify.json)" != "true" ]] || [[ "$(jq -r '.result.status // empty' /tmp/cf-token-verify.json)" != "active" ]]; then
+            echo "::error::Cloudflare rejected the token verification (HTTP $verify_http). Replace CLOUDFLARE_API_TOKEN with a newly generated, active API token. Do not use your Global API Key."
+            jq -r '.errors[]? | "Cloudflare error \(.code): \(.message)"' /tmp/cf-token-verify.json || true
+            exit 1
+          fi
+          echo "Token is active."
+
+          account_http="$(curl --silent --show-error --output /tmp/cf-account-check.json --write-out '%{http_code}' \
+            --header "Authorization: Bearer $token" \
+            "https://api.cloudflare.com/client/v4/accounts/$account")"
+
+          if [[ "$account_http" != "200" ]] || [[ "$(jq -r '.success // false' /tmp/cf-account-check.json)" != "true" ]]; then
+            echo "::error::The token is active, but it cannot read the Cloudflare account configured in CLOUDFLARE_ACCOUNT_ID. Check the account ID and add Account Settings:Read permission for that account."
+            jq -r '.errors[]? | "Cloudflare error \(.code): \(.message)"' /tmp/cf-account-check.json || true
+            exit 1
+          fi
+          echo "Token can access the configured Cloudflare account."
+
       - name: Deploy to Cloudflare Workers
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: npx cf deploy
