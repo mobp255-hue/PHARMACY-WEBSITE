@@ -20,7 +20,7 @@ async function api<T = any>(path: string, options: RequestInit = {}): Promise<T>
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData) && !headers.has("content-type")) headers.set("content-type", "application/json");
   const response = await fetch(path, { credentials: "same-origin", ...options, headers });
-  const data = await response.json().catch(() => ({}));
+  const data = await response.json().catch(() => ({})) as { error?: string };
   if (!response.ok) throw new Error(data.error || "The request could not be completed.");
   return data as T;
 }
