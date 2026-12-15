@@ -4,7 +4,6 @@ export interface Env {
   DB: D1Database;
   MEDIA: R2Bucket;
   AI: Ai;
-  CHAT_ROOMS: DurableObjectNamespace;
   ASSETS: Fetcher;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
@@ -278,7 +277,7 @@ async function handleChatThread(request: Request, env: Env): Promise<Response> {
   return json({ threadId, messages, isAdmin: auth.isAdmin });
 }
 
-async function handleChatSocket(request: Request, env: Env, threadId: string): Promise<Response> {
+async function handleChatSocket(request: Request, env: Env, threadId: string, chatRooms: DurableObjectNamespace): Promise<Response> {
   if (!sameOrigin(request)) return json({ error: "Chat connection origin could not be verified." }, 403);
   const auth = await requireUser(request, env);
   if (auth instanceof Response) return auth;
@@ -286,8 +285,8 @@ async function handleChatSocket(request: Request, env: Env, threadId: string): P
   const thread = await env.DB.prepare("SELECT customer_id FROM chat_threads WHERE id = ?").bind(threadId)
     .first<{ customer_id: string }>();
   if (!thread || (!auth.isAdmin && thread.customer_id !== auth.id)) return json({ error: "Chat not found." }, 404);
-  const id = env.CHAT_ROOMS.idFromName(threadId);
-  const stub = env.CHAT_ROOMS.get(id);
+  const id = chatRooms.idFromName(threadId);
+  const stub = chatRooms.get(id);
   const headers = new Headers(request.headers);
   headers.set("x-chat-actor-id", auth.id);
   headers.set("x-chat-actor-role", auth.isAdmin ? "admin" : "customer");
@@ -382,7 +381,7 @@ async function handleDeletePost(request: Request, env: Env, id: string): Promise
   return json({ ok: true });
 }
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
@@ -411,7 +410,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path === "/api/assistant" && method === "POST") return handleAssistant(request, env);
   if (path === "/api/chat/thread" && method === "GET") return handleChatThread(request, env);
   const socketMatch = path.match(/^\/api\/chat\/ws\/([a-f0-9-]+)$/i);
-  if (socketMatch && method === "GET") return handleChatSocket(request, env, socketMatch[1]);
+  if (socketMatch && method === "GET") {\n    const chatRooms = (ctx as ExecutionContext & { exports: { ChatRoom: DurableObjectNamespace } }).exports.ChatRoom;\n    return handleChatSocket(request, env, socketMatch[1], chatRooms);\n  }
   if (path === "/api/admin/bootstrap" && method === "POST") return handleAdminBootstrap(request, env);
   if (path === "/api/admin/hours" && method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
