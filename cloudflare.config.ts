@@ -14,7 +14,7 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       DB: bindings.d1({ name: "mudamburi-pharmacy" }),
-      MEDIA: bindings.r2({ name: "mudamburi-pharmacy-media" }),
+      MEDIA: bindings.r2(),
       AI: bindings.ai({ dev: { remote: true } }),
       AI_MODEL: bindings.text("@cf/openai/gpt-oss-120b"),
       GOOGLE_CLIENT_ID: bindings.secret(),
