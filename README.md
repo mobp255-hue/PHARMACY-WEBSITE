@@ -59,7 +59,7 @@ npx cf auth login
 npm run deploy
 ```
 
-The named D1 database and R2 bucket are declared in `cloudflare.config.ts`. Cloudflare can provision those resources on first deployment. The Durable Object namespace for `ChatRoom` is declared with SQLite storage.
+The D1 database is declared in `cloudflare.config.ts`. The `MEDIA` R2 binding intentionally omits a fixed bucket name, allowing `cf deploy` to provision its R2 bucket automatically on first deployment. The Durable Object namespace for `ChatRoom` is declared with SQLite storage. The automatically provisioned bucket name is managed by Cloudflare; the Worker accesses it through the `MEDIA` binding.
 
 3. Find the new D1 database UUID:
 
