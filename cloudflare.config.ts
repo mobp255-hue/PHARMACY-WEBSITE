@@ -9,14 +9,16 @@ export default defineConfig({
     compatibilityFlags: ["nodejs_compat"],
     assets: {
       notFoundHandling: "single-page-application",
-      runWorkerFirst: ["/api/*", "/media/*"],
+      runWorkerFirst: ["/api/*"],
     },
     env: {
       ASSETS: bindings.assets(),
       DB: bindings.d1({ name: "mudamburi-pharmacy" }),
-      MEDIA: bindings.r2({ name: "mudamburi-pharmacy-media" }),
       AI: bindings.ai({ dev: { remote: true } }),
       AI_MODEL: bindings.text("@cf/openai/gpt-oss-120b"),
+      IMAGEKIT_URL_ENDPOINT: bindings.text("https://ik.imagekit.io/5yuzbftiw"),
+      IMAGEKIT_PUBLIC_KEY: bindings.text("public_MskJFxekshqlP4MfMEU+7gCouFU="),
+      IMAGEKIT_PRIVATE_KEY: bindings.secret(),
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       SESSION_SECRET: bindings.secret(),
