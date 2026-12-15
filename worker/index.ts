@@ -1,3 +1,4 @@
+import { DurableObject } from "cloudflare:workers";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 export interface Env {
@@ -475,8 +476,7 @@ export default {
   }
 };
 
-export class ChatRoom {
-  constructor(private ctx: DurableObjectState, private env: Env) {}
+export class ChatRoom extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return new Response("WebSocket required", { status: 426 });
