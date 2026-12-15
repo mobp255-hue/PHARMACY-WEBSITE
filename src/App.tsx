@@ -1,0 +1,505 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Canvas } from "@react-three/fiber";
+import { Float, Sparkles } from "@react-three/drei";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import {
+  ArrowDown, ArrowRight, ArrowUpRight, AudioLines, BadgeCheck, Bell, BookOpen,
+  CalendarClock, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Headphones,
+  Leaf, LockKeyhole, LogIn, Menu, MessageCircle, Pill, Plus, Send, ShieldCheck,
+  Sparkles as SparklesIcon, Stethoscope, Video, X, Upload, Image as ImageIcon,
+  LogOut, Settings2, Trash2, UserRound, HeartPulse, Microscope, PhoneCall
+} from "lucide-react";
+import * as THREE from "three";
+
+type User = { id: string; name: string; age: number | null; isAdmin: boolean };
+type Post = { id: string; title: string; body: string; kind: "news" | "announcement"; mediaType: string | null; mediaUrl: string | null; createdAt: string };
+type DayHours = { day: string; open: string | null; close: string | null; closed: boolean };
+type Message = { id: string; userId: string; role: "customer" | "admin" | "assistant" | "user"; body: string; createdAt?: string };
+
+async function api<T = any>(path: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (options.body && !(options.body instanceof FormData) && !headers.has("content-type")) headers.set("content-type", "application/json");
+  const response = await fetch(path, { credentials: "same-origin", ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "The request could not be completed.");
+  return data as T;
+}
+
+const defaultHours: DayHours[] = [
+  "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
+].map((day) => ({ day, open: null, close: null, closed: false }));
+
+function Brand({ light = false }: { light?: boolean }) {
+  return <a className={"brand" + (light ? " brand-light" : "")} href="#top" aria-label="Mudamburi Pharmacy home">
+    <span className="brand-symbol"><Plus size={21} strokeWidth={3.1} /><span /></span>
+    <span className="brand-wordmark"><strong>MUDAMBURI</strong><small>PHARMACY & WELLNESS</small></span>
+  </a>;
+}
+
+function CapsuleScene() {
+  const geometry = useMemo(() => new THREE.CapsuleGeometry(0.36, 0.92, 8, 20), []);
+  const small = useMemo(() => new THREE.SphereGeometry(0.23, 32, 32), []);
+  return <Canvas camera={{ position: [0, 0, 6.8], fov: 38 }} dpr={[1, 1.6]} gl={{ alpha: true, antialias: true }} className="hero-canvas">
+    <ambientLight intensity={1.2} />
+    <directionalLight position={[5, 5, 6]} intensity={3.2} color="#fff5df" />
+    <pointLight position={[-4, -2, 1]} intensity={2.5} color="#51c795" />
+    <Float speed={1.3} rotationIntensity={0.42} floatIntensity={0.72}>
+      <group rotation={[0.16, -0.35, -0.38]}>
+        <mesh geometry={geometry} rotation={[0, 0, 0.8]} position={[0.1, 0.1, 0]}>
+          <meshPhysicalMaterial color="#d8f2e4" roughness={0.22} metalness={0.05} clearcoat={0.8} />
+        </mesh>
+        <mesh geometry={geometry} rotation={[0, 0, -0.82]} position={[1.18, -0.48, -0.45]} scale={0.72}>
+          <meshPhysicalMaterial color="#b8dfc7" roughness={0.2} metalness={0.08} clearcoat={0.9} />
+        </mesh>
+        <mesh geometry={geometry} rotation={[0.2, 0.5, 0.82]} position={[-1.12, 0.96, -0.65]} scale={0.52}>
+          <meshPhysicalMaterial color="#d3b66d" roughness={0.24} metalness={0.48} clearcoat={0.7} />
+        </mesh>
+        <mesh geometry={small} position={[-1.48, -0.92, -0.2]} scale={0.3}>
+          <meshStandardMaterial color="#89c6a6" metalness={0.2} roughness={0.3} />
+        </mesh>
+        <mesh geometry={small} position={[1.5, 0.95, 0.15]} scale={0.16}>
+          <meshStandardMaterial color="#e0c57c" metalness={0.5} roughness={0.24} />
+        </mesh>
+      </group>
+    </Float>
+    <Sparkles count={42} scale={5.2} size={2.2} speed={0.3} color="#d0e7bb" />
+  </Canvas>;
+}
+
+function Reveal({ children, className = "", delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
+  const reduced = useReducedMotion();
+  return <motion.div className={className} initial={reduced ? false : { opacity: 0, y: 26 }} whileInView={{ opacity: 1, y: 0 }}
+    viewport={{ once: true, amount: 0.16 }} transition={{ duration: 0.72, delay, ease: [0.22, 1, 0.36, 1] }}>
+    {children}
+  </motion.div>;
+}
+
+function AuthModal({ onClose }: { onClose: () => void }) {
+  return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <motion.div className="auth-card modal-card" initial={{ opacity: 0, y: 20, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}>
+      <button className="icon-button close-button" onClick={onClose} aria-label="Close"><X size={20} /></button>
+      <div className="auth-emblem"><LockKeyhole size={23} /></div>
+      <p className="eyebrow">YOUR PRIVATE PHARMACY SPACE</p>
+      <h2>Care that remembers <em>you.</em></h2>
+      <p className="muted">Sign in to continue a personal conversation with the pharmacy team. We ask for your name and age only.</p>
+      <a className="google-button" href="/api/auth/google"><GoogleMark /> Continue with Google <ArrowUpRight size={17} /></a>
+      <p className="micro-copy">Google sign-in uses your basic profile name. We do not request your Google email address.</p>
+      <div className="secure-note"><ShieldCheck size={15} /> Private account · Secure sign-in</div>
+    </motion.div>
+  </div>;
+}
+
+function GoogleMark() {
+  return <svg viewBox="0 0 48 48" width="19" height="19" aria-hidden="true">
+    <path fill="#FFC107" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z" />
+    <path fill="#FF3D00" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.2A20 20 0 0 0 24 44Z" />
+    <path fill="#4CAF50" d="M12.6 27.6a12 12 0 0 1 0-7.2v-5.2H5.8a20 20 0 0 0 0 17.6l6.8-5.2Z" />
+    <path fill="#1976D2" d="M24 12c3 0 5.7 1 7.8 3.1l5.8-5.8A19.4 19.4 0 0 0 24 4 20 20 0 0 0 5.8 15.2l6.8 5.2C14.2 15.6 18.7 12 24 12Z" />
+  </svg>;
+}
+
+function ProfileModal({ user, onSaved, onClose }: { user: User; onSaved: (user: User) => void; onClose: () => void }) {
+  const [name, setName] = useState(user.name);
+  const [age, setAge] = useState(user.age ? String(user.age) : "");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true); setError("");
+    try {
+      const data = await api<{ user: User }>("/api/profile", { method: "POST", body: JSON.stringify({ name, age: Number(age) }) });
+      onSaved(data.user); onClose();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save your profile."); }
+    finally { setSaving(false); }
+  }
+  return <div className="modal-backdrop">
+    <motion.form className="modal-card profile-card" onSubmit={submit} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+      <div className="auth-emblem"><UserRound size={24} /></div>
+      <p className="eyebrow">ONE LAST STEP</p>
+      <h2>Make it <em>personal.</em></h2>
+      <p className="muted">Your Google profile supplied your name. Add your age to complete your account. We do not ask for an email, phone number or date of birth.</p>
+      <label className="field-label">Your name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required autoComplete="name" /></label>
+      <label className="field-label">Your age<input value={age} onChange={(e) => setAge(e.target.value)} type="number" min="13" max="120" required placeholder="Age in years" /></label>
+      {error && <p className="form-error">{error}</p>}
+      <button className="button button-primary full-button" type="submit" disabled={saving}>{saving ? "Saving…" : "Complete my profile"} <ArrowRight size={17} /></button>
+      <p className="micro-copy">Accounts are available to people aged 13 and over. If you are under 18, involve a parent or guardian in medicine decisions.</p>
+    </motion.form>
+  </div>;
+}
+
+function AssistantPanel({ onClose }: { onClose: () => void }) {
+  const [messages, setMessages] = useState<Message[]>([
+    { id: "welcome", userId: "assistant", role: "assistant", body: "Hello. I’m the Mudamburi Pharmacy information assistant. Ask me about how medicines work, common side effects, storage or what to discuss with a pharmacist.
+
+I can share general information, but I can’t diagnose or prescribe." }
+  ]);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    const value = draft.trim();
+    if (!value || busy) return;
+    const next = [...messages, { id: crypto.randomUUID(), userId: "you", role: "user" as const, body: value }];
+    setMessages(next); setDraft(""); setBusy(true);
+    try {
+      const data = await api<{ reply: string }>("/api/assistant", {
+        method: "POST",
+        body: JSON.stringify({ messages: next.filter((m) => m.role === "user" || m.role === "assistant").map((m) => ({ role: m.role, content: m.body })) })
+      });
+      setMessages((old) => [...old, { id: crypto.randomUUID(), userId: "assistant", role: "assistant", body: data.reply }]);
+    } catch (e) {
+      setMessages((old) => [...old, { id: crypto.randomUUID(), userId: "assistant", role: "assistant", body: e instanceof Error ? e.message : "I’m temporarily unavailable." }]);
+    } finally { setBusy(false); }
+  }
+  return <motion.aside className="side-panel" initial={{ x: 460 }} animate={{ x: 0 }} exit={{ x: 460 }} transition={{ type: "spring", damping: 30, stiffness: 250 }}>
+    <div className="panel-heading"><div className="panel-avatar ai-avatar"><SparklesIcon size={20} /></div><div><strong>Pharmacy knowledge assistant</strong><small><span className="online-dot" /> AI information support</small></div><button className="icon-button" onClick={onClose} aria-label="Close assistant"><X /></button></div>
+    <div className="panel-disclaimer"><ShieldCheck size={15} /> General medicine information, not a diagnosis or prescription.</div>
+    <div className="conversation">
+      {messages.map((message) => <div key={message.id} className={"message-row " + (message.role === "user" ? "message-own" : "")}>
+        {message.role !== "user" && <div className="mini-avatar"><SparklesIcon size={14} /></div>}
+        <div className="message-bubble"><span className="message-author">{message.role === "user" ? "You" : "Mudamburi assistant"}</span><p>{message.body}</p></div>
+      </div>)}
+      {busy && <div className="typing"><span /><span /><span /> Thinking carefully…</div>}
+      <div ref={endRef} />
+    </div>
+    <form className="composer" onSubmit={send}>
+      <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask a medicine question…" rows={2} maxLength={2200} />
+      <button className="send-button" type="submit" disabled={busy || !draft.trim()} aria-label="Send question"><Send size={18} /></button>
+    </form>
+    <p className="panel-footnote">Please do not include ID numbers, payment details or other sensitive personal information.</p>
+  </motion.aside>;
+}
+
+function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = false }: {
+  user: User | null; onClose: () => void; threadId?: string; adminMode?: boolean; inline?: boolean;
+}) {
+  const [activeId, setActiveId] = useState(threadId ?? "");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState("");
+  const [status, setStatus] = useState("Connecting securely…");
+  const [error, setError] = useState("");
+  const socketRef = useRef<WebSocket | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!user || user.age === null) return;
+    let cancelled = false;
+    let socket: WebSocket | null = null;
+    async function connect() {
+      try {
+        const detail = adminMode && threadId
+          ? await api<{ threadId: string; messages: Message[] }>("/api/admin/chat/" + threadId)
+          : await api<{ threadId: string; messages: Message[] }>("/api/chat/thread");
+        if (cancelled) return;
+        setActiveId(detail.threadId); setMessages(detail.messages ?? []);
+        const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
+        socket = new WebSocket(scheme + "//" + window.location.host + (adminMode ? "/api/chat/ws/" : "/api/chat/ws/") + detail.threadId);
+        socketRef.current = socket;
+        socket.onopen = () => setStatus("Connected · Messages are private");
+        socket.onmessage = (event) => {
+          try {
+            const incoming = JSON.parse(event.data) as Message;
+            if (!incoming.id) return;
+            setMessages((old) => old.some((item) => item.id === incoming.id) ? old : [...old, incoming]);
+          } catch { /* Ignore malformed socket messages. */ }
+        };
+        socket.onclose = () => setStatus("Connection closed · Reopen chat to reconnect");
+        socket.onerror = () => setStatus("Connection interrupted · Please try again");
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Unable to open this chat.");
+        setStatus("Not connected");
+      }
+    }
+    connect();
+    return () => { cancelled = true; socket?.close(); socketRef.current = null; };
+  }, [user?.id, user?.age, threadId, adminMode]);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+  function send(event: FormEvent) {
+    event.preventDefault();
+    const body = draft.trim();
+    if (!body || socketRef.current?.readyState !== WebSocket.OPEN) return;
+    socketRef.current.send(JSON.stringify({ body }));
+    setDraft("");
+  }
+  if (!user) return <div className={inline ? "inline-chat-empty" : "side-panel"}><div className="panel-heading"><strong>Private pharmacist chat</strong><button className="icon-button" onClick={onClose}><X /></button></div><div className="empty-chat"><MessageCircle size={32} /><h3>Sign in to begin</h3><p>Your personal conversation is available after secure Google sign-in.</p></div></div>;
+  if (user.age === null) return <div className={inline ? "inline-chat-empty" : "side-panel"}><div className="empty-chat"><UserRound size={32} /><h3>Complete your profile</h3><p>Add your age before starting a private consultation.</p></div></div>;
+  const shellClass = inline ? "inline-chat" : "side-panel";
+  return <div className={shellClass}>
+    <div className="panel-heading"><div className="panel-avatar"><Stethoscope size={19} /></div><div><strong>{adminMode ? "Customer conversation" : "Pharmacy team chat"}</strong><small><span className="online-dot" /> {status}</small></div>{!inline && <button className="icon-button" onClick={onClose} aria-label="Close chat"><X /></button>}</div>
+    <div className="human-chat-note"><Headphones size={16} /> {adminMode ? "Reply as the pharmacy administrator." : "A member of the pharmacy team will reply here. Live replies depend on staff availability."}</div>
+    <div className="conversation">
+      {!messages.length && <div className="chat-intro"><div className="chat-intro-icon"><MessageCircle /></div><strong>Your conversation starts here.</strong><p>Tell the team what you need help with. Please avoid sharing ID numbers or payment information.</p></div>}
+      {messages.map((message) => <div key={message.id} className={"message-row " + (message.userId === user.id ? "message-own" : "")}>
+        <div className="message-bubble"><span className="message-author">{message.userId === user.id ? "You" : message.role === "admin" ? "Pharmacy team" : "Customer"}</span><p>{message.body}</p></div>
+      </div>)}
+      {error && <p className="form-error">{error}</p>}
+      <div ref={endRef} />
+    </div>
+    <form className="composer" onSubmit={send}>
+      <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a message…" rows={2} maxLength={1800} />
+      <button className="send-button" type="submit" disabled={!draft.trim() || status.startsWith("Not") || status.startsWith("Connection")} aria-label="Send message"><Send size={18} /></button>
+    </form>
+  </div>;
+}
+
+function AdminPanel({ user, posts, hours, onClose, onRefresh }: {
+  user: User; posts: Post[]; hours: DayHours[]; onClose: () => void; onRefresh: () => Promise<void>;
+}) {
+  const [tab, setTab] = useState<"overview" | "hours" | "publish" | "chats">("overview");
+  const [workingHours, setWorkingHours] = useState<DayHours[]>(hours.length === 7 ? hours : defaultHours);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [kind, setKind] = useState<"news" | "announcement">("news");
+  const [media, setMedia] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [threads, setThreads] = useState<Array<{ id: string; customer_id: string; customer_name: string; status: string; last_message: string | null }>>([]);
+  const [selectedThread, setSelectedThread] = useState("");
+  async function saveHours() {
+    setSaving(true); setNotice("");
+    try { await api("/api/admin/hours", { method: "POST", body: JSON.stringify({ hours: workingHours }) }); setNotice("Opening hours published."); await onRefresh(); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "Could not save opening hours."); }
+    finally { setSaving(false); }
+  }
+  async function publish(event: FormEvent) {
+    event.preventDefault(); setSaving(true); setNotice("");
+    try {
+      let uploaded: { key: string; mediaType: string } | null = null;
+      if (media) {
+        const form = new FormData(); form.append("file", media);
+        uploaded = await api("/api/admin/upload", { method: "POST", body: form });
+      }
+      await api("/api/admin/news", { method: "POST", body: JSON.stringify({ title, body, kind, mediaKey: uploaded?.key, mediaType: uploaded?.mediaType }) });
+      setTitle(""); setBody(""); setMedia(null); setNotice(kind === "news" ? "News published." : "Announcement published."); await onRefresh();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not publish this update."); }
+    finally { setSaving(false); }
+  }
+  useEffect(() => {
+    if (tab !== "chats") return;
+    api<{ threads: typeof threads }>("/api/admin/chats").then((data) => setThreads(data.threads)).catch((e) => setNotice(e.message));
+  }, [tab]);
+  async function removePost(id: string) {
+    if (!window.confirm("Remove this update and its uploaded media?")) return;
+    try { await api("/api/admin/news/" + id, { method: "DELETE" }); await onRefresh(); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "Could not remove the post."); }
+  }
+  return <div className="modal-backdrop admin-backdrop">
+    <motion.div className="admin-modal" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+      <div className="admin-topbar"><div><p className="eyebrow">MUDAMBURI PHARMACY</p><h2>Control <em>room.</em></h2><span className="admin-user"><ShieldCheck size={14} /> Sole administrator · {user.name}</span></div><button className="icon-button" onClick={onClose}><X /></button></div>
+      <div className="admin-tabs">
+        {([["overview","Overview"],["hours","Opening hours"],["publish","News & notices"],["chats","Live consultations"]] as const).map(([key,label]) =>
+          <button key={key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{label}</button>)}
+      </div>
+      {notice && <div className="admin-notice"><CheckCircle2 size={16} /> {notice}</div>}
+      <div className="admin-content">
+        {tab === "overview" && <div className="admin-overview">
+          <div className="admin-stat"><span>Published updates</span><strong>{posts.length}</strong><small>News and announcements</small></div>
+          <div className="admin-stat"><span>Opening hours</span><strong>{hours.some((d) => d.open && d.close) ? "Set" : "Pending"}</strong><small>Public hours are controlled here</small></div>
+          <div className="admin-stat"><span>Account access</span><strong>1 admin</strong><small>Single administrator lock is active</small></div>
+          <div className="admin-guide"><ShieldCheck /><div><strong>You control the public information.</strong><p>Only this administrator account can publish updates, upload media and change the opening schedule. Customers can create accounts to start private chats, but cannot post to the website.</p></div></div>
+          <button className="button button-primary" onClick={() => setTab("publish")}>Publish an update <ArrowRight size={16} /></button>
+        </div>}
+        {tab === "hours" && <div className="hours-editor">
+          <div className="section-intro"><h3>Opening hours</h3><p>These times appear on the public website after you publish them. Use local Zimbabwe time.</p></div>
+          {workingHours.map((day,index) => <div className="hour-edit-row" key={day.day}>
+            <strong>{day.day}</strong>
+            <label className="time-input"><span>Opens</span><input type="time" disabled={day.closed} value={day.open ?? ""} onChange={(e) => setWorkingHours((old) => old.map((d,i) => i===index ? {...d,open:e.target.value || null}:d))} /></label>
+            <label className="time-input"><span>Closes</span><input type="time" disabled={day.closed} value={day.close ?? ""} onChange={(e) => setWorkingHours((old) => old.map((d,i) => i===index ? {...d,close:e.target.value || null}:d))} /></label>
+            <label className="closed-toggle"><input type="checkbox" checked={day.closed} onChange={(e) => setWorkingHours((old) => old.map((d,i) => i===index ? {...d,closed:e.target.checked,open:e.target.checked?null:d.open,close:e.target.checked?null:d.close}:d))} /> Closed</label>
+          </div>)}
+          <button className="button button-primary" onClick={saveHours} disabled={saving}>{saving ? "Publishing…" : "Save and publish hours"} <Check size={16} /></button>
+        </div>}
+        {tab === "publish" && <div className="publish-layout">
+          <form className="publish-form" onSubmit={publish}>
+            <div className="section-intro"><h3>Share an update</h3><p>Post a pharmacy announcement or news with a photo, short video or audio clip.</p></div>
+            <label className="field-label">Post type<select value={kind} onChange={(e) => setKind(e.target.value as "news" | "announcement")}><option value="news">News</option><option value="announcement">Announcement</option></select></label>
+            <label className="field-label">Headline<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required placeholder="Write a clear headline" /></label>
+            <label className="field-label">Message<textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5} maxLength={5000} placeholder="Share the details…" /></label>
+            <label className="upload-zone"><Upload size={21} /><span>{media ? media.name : "Add media (optional)"}</span><small>JPG, PNG, WebP, MP4, WebM, MP3, M4A, OGG or WAV · max 24 MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,audio/wav" onChange={(e) => setMedia(e.target.files?.[0] ?? null)} /></label>
+            <button className="button button-primary" type="submit" disabled={saving}>{saving ? "Publishing…" : "Publish to website"} <ArrowUpRight size={16} /></button>
+          </form>
+          <div className="published-list"><h4>Recent posts</h4>{posts.length ? posts.map((post) => <div className="published-item" key={post.id}><div><strong>{post.title}</strong><small>{post.kind === "news" ? "News" : "Announcement"}</small></div><button className="icon-button danger-icon" onClick={() => removePost(post.id)} aria-label={"Delete "+post.title}><Trash2 size={16} /></button></div>) : <p className="muted">No posts published yet.</p>}</div>
+        </div>}
+        {tab === "chats" && <div className="admin-chat-grid">
+          <div className="thread-list"><div className="section-intro"><h3>Customer conversations</h3><p>Open customer chats and reply in real time.</p></div>{threads.length ? threads.map((thread) => <button className={"thread-card " + (selectedThread === thread.id ? "selected" : "")} key={thread.id} onClick={() => setSelectedThread(thread.id)}><span className="thread-avatar">{thread.customer_name?.slice(0,1) || "C"}</span><span><strong>{thread.customer_name}</strong><small>{thread.last_message || "No messages yet"}</small></span><ChevronRight size={17} /></button>) : <p className="muted">No customer conversations yet.</p>}</div>
+          <div>{selectedThread ? <LiveChatPanel user={user} threadId={selectedThread} adminMode inline onClose={() => setSelectedThread("")} /> : <div className="chat-select-empty"><MessageCircle size={28} /><strong>Select a conversation</strong><span>Choose a customer on the left to reply.</span></div>}</div>
+        </div>}
+      </div>
+      <div className="admin-footer"><span><LockKeyhole size={14} /> Changes are saved to Cloudflare D1 and R2.</span><button onClick={onClose}>Close dashboard</button></div>
+    </motion.div>
+  </div>;
+}
+
+function AdminSetupModal({ onClose, onComplete }: { onClose: () => void; onComplete: (user: User) => void }) {
+  const [token, setToken] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError("");
+    try { await api("/api/admin/bootstrap", { method: "POST", body: JSON.stringify({ setupToken: token }) }); const data = await api<{ user: User }>("/api/me"); if (data.user) onComplete(data.user); onClose(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Administrator setup failed."); }
+    finally { setBusy(false); }
+  }
+  return <div className="modal-backdrop"><form className="modal-card profile-card" onSubmit={submit}>
+    <div className="auth-emblem"><ShieldCheck size={24} /></div><p className="eyebrow">ONE-TIME OWNER SETUP</p><h2>Claim the <em>admin seat.</em></h2>
+    <p className="muted">Sign in with the Google account that should own the pharmacy website, then enter the one-time Cloudflare setup token. The database permits only one administrator.</p>
+    <label className="field-label">One-time setup token<input type="password" value={token} onChange={(e) => setToken(e.target.value)} required autoComplete="off" /></label>
+    {error && <p className="form-error">{error}</p>}
+    <button className="button button-primary full-button" disabled={busy}>{busy ? "Verifying…" : "Claim administrator access"} <ArrowRight size={17} /></button>
+    <button type="button" className="text-button" onClick={onClose}>Cancel</button>
+  </form></div>;
+}
+
+function MediaPreview({ post }: { post: Post }) {
+  if (!post.mediaUrl || !post.mediaType) return null;
+  if (post.mediaType.startsWith("image/")) return <img className="post-media" src={post.mediaUrl} alt={post.title} loading="lazy" />;
+  if (post.mediaType.startsWith("video/")) return <video className="post-media" src={post.mediaUrl} controls preload="metadata" />;
+  if (post.mediaType.startsWith("audio/")) return <div className="audio-card"><AudioLines size={22} /><audio src={post.mediaUrl} controls preload="metadata" /></div>;
+  return null;
+}
+
+function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [hours, setHours] = useState<DayHours[]>(defaultHours);
+  const [loading, setLoading] = useState(true);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [notice, setNotice] = useState("");
+  const reducedMotion = useReducedMotion();
+
+  async function refreshContent() {
+    const data = await api<{ posts: Post[]; hours: DayHours[] }>("/api/public/content");
+    setPosts(data.posts ?? []);
+    setHours(data.hours?.length === 7 ? data.hours : defaultHours);
+  }
+  async function refreshUser() {
+    const data = await api<{ user: User | null }>("/api/me");
+    setUser(data.user);
+    return data.user;
+  }
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("adminSetup") === "1") setSetupOpen(true);
+    if (params.get("signedIn") === "1") setNotice("You’re signed in. Complete your profile to start a private chat.");
+    Promise.all([refreshContent().catch(() => undefined), refreshUser().catch(() => null)]).finally(() => setLoading(false));
+  }, []);
+  useEffect(() => { if (user && user.age === null) setProfileOpen(true); }, [user?.id, user?.age]);
+  async function logout() {
+    try { await api("/api/auth/logout", { method: "POST" }); } catch { /* the cookie is cleared by the server when available */ }
+    setUser(null); setAdminOpen(false); setChatOpen(false);
+  }
+  function openChat() {
+    if (!user) { setAuthOpen(true); return; }
+    if (user.age === null) { setProfileOpen(true); return; }
+    setChatOpen(true);
+  }
+  const announced = posts.find((post) => post.kind === "announcement");
+  const visibleNews = posts.filter((post) => post.kind === "news").slice(0, 3);
+  const hoursReady = hours.some((day) => day.closed || (day.open && day.close));
+
+  return <div className="site-shell" id="top">
+    <div className="announcement-strip"><span className="strip-dot" />Thoughtful care. Clear answers. A healthier everyday.</div>
+    <header className="site-header">
+      <Brand />
+      <nav className={"main-nav " + (mobileMenu ? "nav-open" : "")}>
+        <a href="#care" onClick={() => setMobileMenu(false)}>Our care</a>
+        <a href="#assistant" onClick={() => setMobileMenu(false)}>Medicine guide</a>
+        <a href="#updates" onClick={() => setMobileMenu(false)}>Updates</a>
+        <a href="#hours" onClick={() => setMobileMenu(false)}>Opening hours</a>
+      </nav>
+      <div className="header-actions">
+        {user ? <div className="signed-in"><span className="user-avatar">{user.name.slice(0,1).toUpperCase()}</span><span className="signed-name">{user.name}</span>{user.isAdmin && <button className="button button-admin" onClick={() => setAdminOpen(true)}><Settings2 size={15} /> Admin</button>}<button className="icon-button header-logout" title="Sign out" onClick={logout}><LogOut size={17} /></button></div>
+          : <button className="button button-outline header-signin" onClick={() => setAuthOpen(true)}>Sign in <ArrowUpRight size={15} /></button>}
+        <button className="button button-primary header-chat" onClick={openChat}>Talk to our team <MessageCircle size={16} /></button>
+      </div>
+      <button className="mobile-menu-button" onClick={() => setMobileMenu((v) => !v)} aria-label="Toggle navigation">{mobileMenu ? <X /> : <Menu />}</button>
+    </header>
+
+    <main>
+      <section className="hero-section">
+        <div className="hero-glow hero-glow-one" /><div className="hero-glow hero-glow-two" />
+        <div className="hero-content">
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }} className="hero-copy">
+            <div className="hero-kicker"><span className="kicker-line" /> YOUR HEALTH, HELD WITH CARE</div>
+            <h1>Good health is built on <em>good care.</em></h1>
+            <p className="hero-lede">A more thoughtful pharmacy experience. Clear medicine information, helpful people and a place to feel looked after.</p>
+            <div className="hero-actions">
+              <button className="button button-gold" onClick={openChat}>Speak with our team <ArrowRight size={17} /></button>
+              <a className="quiet-link" href="#care">Discover our approach <ArrowDown size={15} /></a>
+            </div>
+            <div className="hero-proof"><span className="proof-icon"><ShieldCheck size={16} /></span><span>Human support when it matters.<br /><strong>Helpful information, without the guesswork.</strong></span></div>
+          </motion.div>
+          <motion.div className="hero-art" initial={{ opacity: 0, scale: 0.88, rotate: -4 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ duration: 1, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}>
+            <div className="hero-art-ring ring-one" /><div className="hero-art-ring ring-two" />
+            <div className="hero-art-orbit"><span /><span /><span /></div>
+            {!reducedMotion && <CapsuleScene />}
+            <div className="floating-label label-trust"><span className="floating-icon"><BadgeCheck size={17} /></span><span><strong>Care, considered.</strong><small>Every question matters.</small></span></div>
+            <div className="floating-label label-ai"><span className="floating-icon floating-gold"><SparklesIcon size={17} /></span><span><strong>Medicine guidance</strong><small>Clear, helpful answers.</small></span></div>
+          </motion.div>
+        </div>
+        <div className="hero-bottom"><span>PHARMACY, WITH A HUMAN TOUCH</span><span>SCROLL TO EXPLORE <ChevronDown size={14} /></span></div>
+      </section>
+
+      {announced && <section className="announcement-card"><span><Bell size={17} /> PHARMACY NOTICE</span><strong>{announced.title}</strong><p>{announced.body}</p></section>}
+
+      <section className="intro-section section-pad" id="care">
+        <Reveal className="section-heading"><span className="eyebrow">A LITTLE MORE PERSONAL</span><h2>Care that goes beyond <em>the counter.</em></h2><p>Healthcare feels better when information is clear and support is easy to reach. We are building a simpler way to connect with Mudamburi Pharmacy.</p></Reveal>
+        <div className="care-grid">
+          <Reveal className="care-card care-card-featured" delay={0.06}><div className="care-number">01 / PERSONAL SUPPORT</div><div className="care-icon"><Stethoscope size={23} /></div><h3>A real conversation.</h3><p>Start a private chat with the pharmacy team and keep your conversation in one place.</p><button className="arrow-action" onClick={openChat}>Start a conversation <ArrowUpRight size={17} /></button><div className="card-watermark"><MessageCircle /></div></Reveal>
+          <Reveal className="care-card" delay={0.13}><div className="care-number">02 / MEDICINE CLARITY</div><div className="care-icon care-icon-soft"><Microscope size={22} /></div><h3>Understand your medicines.</h3><p>Explore medicine information, common side effects and useful questions to take to a pharmacist.</p><a className="arrow-action" href="#assistant">Explore the guide <ArrowUpRight size={17} /></a></Reveal>
+          <Reveal className="care-card" delay={0.2}><div className="care-number">03 / STAY INFORMED</div><div className="care-icon care-icon-gold"><Bell size={22} /></div><h3>Know what is happening.</h3><p>Find pharmacy announcements, helpful updates and the latest information shared by the team.</p><a className="arrow-action" href="#updates">See latest updates <ArrowUpRight size={17} /></a></Reveal>
+        </div>
+      </section>
+
+      <section className="assistant-section section-pad" id="assistant">
+        <div className="assistant-decoration"><div className="assistant-orbit" /><div className="assistant-orbit orbit-two" /><div className="assistant-center"><Pill size={45} /></div><span className="deco-dot dot-a" /><span className="deco-dot dot-b" /><span className="deco-dot dot-c" /></div>
+        <Reveal className="assistant-copy"><span className="eyebrow eyebrow-light">ASK. LEARN. FEEL INFORMED.</span><h2>Medicine questions deserve <em>thoughtful answers.</em></h2><p>Ask our AI pharmacy information assistant about how medicines work, medicine safety, common side effects and what to discuss with a pharmacist.</p><ul className="assistant-points"><li><CheckCircle2 size={17} /> Clear explanations, without unnecessary jargon</li><li><CheckCircle2 size={17} /> General information about medicine use and safety</li><li><CheckCircle2 size={17} /> Knows when to direct you to a human professional</li></ul><button className="button button-gold" onClick={() => setAssistantOpen(true)}>Ask the pharmacy assistant <ArrowUpRight size={17} /></button><small className="assistant-small">AI-generated information is not a diagnosis or prescription.</small></Reveal>
+      </section>
+
+      <section className="updates-section section-pad" id="updates">
+        <Reveal className="section-topline"><div><span className="eyebrow">FROM THE PHARMACY</span><h2>News, notes & <em>good to know.</em></h2></div><span className="updates-side-note">Updates published by the pharmacy team</span></Reveal>
+        {visibleNews.length ? <div className="news-grid">{visibleNews.map((post,index) => <Reveal key={post.id} className={"news-card news-card-" + index} delay={index*0.08}>
+          <div className="news-media">{post.mediaUrl ? <MediaPreview post={post} /> : <div className="news-placeholder"><div className="news-placeholder-mark"><Plus size={22} /></div><span>MUDAMBURI PHARMACY</span><small>Care, with clarity.</small></div>}</div>
+          <div className="news-card-body"><span className="news-kind">{post.kind === "announcement" ? "ANNOUNCEMENT" : "PHARMACY NEWS"} <span>{new Date(post.createdAt).toLocaleDateString()}</span></span><h3>{post.title}</h3><p>{post.body || "An update from the Mudamburi Pharmacy team."}</p></div>
+        </Reveal>)}</div> : <div className="empty-updates"><div className="empty-icon"><BookOpen size={23} /></div><div><strong>Updates will appear here.</strong><p>When the pharmacy team shares news, announcements, photos, videos or audio, you will find them in this space.</p></div></div>}
+      </section>
+
+      <section className="hours-section section-pad" id="hours">
+        <div className="hours-card">
+          <div className="hours-intro"><span className="eyebrow eyebrow-light">PLAN YOUR VISIT</span><h2>Here when you <em>need us.</em></h2><p>Our published opening schedule is kept up to date by the pharmacy administrator.</p><div className="hours-contact-hint"><Clock3 size={17} /><span>Times are shown in Zimbabwe time (CAT).</span></div></div>
+          <div className="hours-table">
+            <div className="hours-table-heading"><strong>Opening hours</strong><span className={hoursReady ? "hours-status-set" : "hours-status-pending"}><span />{hoursReady ? "Published schedule" : "Awaiting confirmation"}</span></div>
+            {hours.map((day) => <div className="hours-row" key={day.day}><span>{day.day}</span><strong>{day.closed ? "Closed" : day.open && day.close ? day.open + " – " + day.close : "To be confirmed"}</strong></div>)}
+            {!hoursReady && <p className="hours-pending-note">The pharmacy team has not published confirmed hours yet. Please message the team before visiting.</p>}
+          </div>
+        </div>
+      </section>
+
+      <section className="closing-section section-pad">
+        <Reveal className="closing-inner"><span className="closing-mark"><HeartPulse size={24} /></span><span className="eyebrow">WE ARE HERE TO HELP</span><h2>A better care experience starts with <em>a conversation.</em></h2><p>Have a question about a medicine or need to speak with the pharmacy team? Start here.</p><div className="closing-actions"><button className="button button-primary" onClick={openChat}>Chat with the pharmacy <MessageCircle size={16} /></button><button className="button button-outline" onClick={() => setAssistantOpen(true)}>Ask the AI assistant <SparklesIcon size={16} /></button></div></Reveal>
+      </section>
+    </main>
+
+    <footer className="site-footer"><div className="footer-main"><Brand light /><p>Thoughtful pharmacy care, clear medicine information and a simpler way to connect.</p><div className="footer-quick"><a href="#care">Our care</a><a href="#assistant">Medicine guide</a><a href="#updates">Updates</a><a href="#hours">Opening hours</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Mudamburi Pharmacy. All rights reserved.</span><span className="footer-disclaimer">AI information is educational and does not replace professional care.</span><a href="/?adminSetup=1" className="staff-link">Staff access</a></div></footer>
+
+    <div className="floating-actions"><button className="float-assistant" onClick={() => setAssistantOpen(true)} aria-label="Open AI pharmacy assistant"><SparklesIcon size={20} /></button><button className="float-chat" onClick={openChat} aria-label="Open pharmacy live chat"><MessageCircle size={21} /><span>Chat</span></button></div>
+
+    <AnimatePresence>{authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}</AnimatePresence>
+    <AnimatePresence>{assistantOpen && <><div className="panel-scrim" onClick={() => setAssistantOpen(false)} /><AssistantPanel onClose={() => setAssistantOpen(false)} /></>}</AnimatePresence>
+    <AnimatePresence>{chatOpen && <><div className="panel-scrim" onClick={() => setChatOpen(false)} /><LiveChatPanel user={user} onClose={() => setChatOpen(false)} /></>}</AnimatePresence>
+    <AnimatePresence>{profileOpen && user && user.age === null && <ProfileModal user={user} onSaved={setUser} onClose={() => setProfileOpen(false)} />}</AnimatePresence>
+    <AnimatePresence>{adminOpen && user?.isAdmin && <AdminPanel user={user} posts={posts} hours={hours} onClose={() => setAdminOpen(false)} onRefresh={refreshContent} />}</AnimatePresence>
+    <AnimatePresence>{setupOpen && <AdminSetupModal onClose={() => { setSetupOpen(false); history.replaceState({}, "", "/"); }} onComplete={setUser} />}</AnimatePresence>
+    {notice && <motion.div className="toast-notice" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}><CheckCircle2 size={17} />{notice}<button onClick={() => setNotice("")}><X size={15} /></button></motion.div>}
+    {loading && <div className="page-loader"><div className="loader-mark"><Plus /></div><span>Preparing a little more care…</span></div>}
+  </div>;
+}
+
+export default App;
