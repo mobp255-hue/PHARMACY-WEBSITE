@@ -168,7 +168,7 @@ I can share general information, but I can’t diagnose or prescribe." }
       <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask a medicine question…" rows={2} maxLength={2200} />
       <button className="send-button" type="submit" disabled={busy || !draft.trim()} aria-label="Send question"><Send size={18} /></button>
     </form>
-    <p className="panel-footnote">Please do not include ID numbers, payment details or other sensitive personal information.</p>
+    <p className="panel-footnote">Chat messages are stored for continuity. Do not share ID numbers, payment details or information that is not needed for your question.</p>
   </motion.aside>;
 }
 
@@ -227,7 +227,7 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
   const shellClass = inline ? "inline-chat" : "side-panel";
   return <div className={shellClass}>
     <div className="panel-heading"><div className="panel-avatar"><Stethoscope size={19} /></div><div><strong>{adminMode ? "Customer conversation" : "Pharmacy team chat"}</strong><small><span className="online-dot" /> {status}</small></div>{!inline && <button className="icon-button" onClick={onClose} aria-label="Close chat"><X /></button>}</div>
-    <div className="human-chat-note"><Headphones size={16} /> {adminMode ? "Reply as the pharmacy administrator." : "A member of the pharmacy team will reply here. Live replies depend on staff availability."}</div>
+    <div className="human-chat-note"><Headphones size={16} /> {adminMode ? "Reply as the pharmacy administrator." : "Messages are saved to your account so the conversation can continue. A member of the pharmacy team will reply here; availability depends on staff hours."}</div>
     <div className="conversation">
       {!messages.length && <div className="chat-intro"><div className="chat-intro-icon"><MessageCircle /></div><strong>Your conversation starts here.</strong><p>Tell the team what you need help with. Please avoid sharing ID numbers or payment information.</p></div>}
       {messages.map((message) => <div key={message.id} className={"message-row " + (message.userId === user.id ? "message-own" : "")}>
