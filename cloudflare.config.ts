@@ -17,10 +17,6 @@ export default defineConfig({
       MEDIA: bindings.r2({ name: "mudamburi-pharmacy-media" }),
       AI: bindings.ai({ dev: { remote: true } }),
       AI_MODEL: bindings.text("@cf/openai/gpt-oss-120b"),
-      CHAT_ROOMS: bindings.durableObject({
-        worker: "mudamburi-pharmacy",
-        exportName: "ChatRoom",
-      }),
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       SESSION_SECRET: bindings.secret(),
