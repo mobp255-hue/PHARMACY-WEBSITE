@@ -15,7 +15,7 @@ export interface Env {
 
 type UserRow = { id: string; name: string; age: number | null };
 type AuthUser = UserRow & { isAdmin: boolean };
-type ChatAttachment = { userId: string; role: "customer" | "admin" };
+type ChatAttachment = { userId: string; role: "customer" | "admin"; threadId: string };
 
 const SESSION_COOKIE = "__Host-mp_session";
 const OAUTH_COOKIE = "__Host-mp_oauth";
@@ -423,7 +423,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
     return handleDeletePost(request, env, deleteMatch[1]);
   }
-  const adminChatMatch = path.match(/^\\/api\\/admin\\/chat\\/([a-f0-9-]+)$/i);
+  const adminChatMatch = path.match(/^\/api\/admin\/chat\/([a-f0-9-]+)$/i);
   if (adminChatMatch && method === "GET") {
     const admin = await requireAdmin(request, env);
     if (admin instanceof Response) return admin;
