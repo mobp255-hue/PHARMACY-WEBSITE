@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Float, Sparkles } from "@react-three/drei";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
@@ -66,7 +66,7 @@ function CapsuleScene() {
   </Canvas>;
 }
 
-function Reveal({ children, className = "", delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
+function Reveal({ children, className = "", delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
   const reduced = useReducedMotion();
   return <motion.div className={className} initial={reduced ? false : { opacity: 0, y: 26 }} whileInView={{ opacity: 1, y: 0 }}
     viewport={{ once: true, amount: 0.16 }} transition={{ duration: 0.72, delay, ease: [0.22, 1, 0.36, 1] }}>
@@ -402,7 +402,7 @@ function App() {
   }
   const announced = posts.find((post) => post.kind === "announcement");
   const visibleNews = posts.filter((post) => post.kind === "news").slice(0, 3);
-  const hoursReady = hours.some((day) => day.closed || (day.open && day.close));
+  const hoursReady = hours.every((day) => day.closed || (day.open && day.close));
 
   return <div className="site-shell" id="top">
     <div className="announcement-strip"><span className="strip-dot" />Thoughtful care. Clear answers. A healthier everyday.</div>
