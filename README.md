@@ -7,7 +7,7 @@ A premium, responsive React website for Mudamburi Pharmacy, designed to run on C
 - **React + Vite** for the website and premium responsive user experience.
 - **Cloudflare Workers** for the website API and application runtime.
 - **Cloudflare D1** for customer profiles, news, announcements, opening hours and chat transcripts.
-- **Cloudflare R2** for uploaded photographs, videos and audio.
+- **ImageKit** for uploaded photographs, videos and audio, with server-generated upload signatures and Cloudflare Worker authorization.
 - **Cloudflare Durable Objects** for real-time pharmacist/customer chat.
 - **Cloudflare Workers AI** for the medicine information assistant.
 - **Google OpenID Connect** with the `openid profile` scopes only. Google email is not requested or stored.
@@ -35,7 +35,7 @@ npm install
 cp .dev.vars.example .dev.vars
 ```
 
-Fill in the Google OAuth and local session values in `.dev.vars`. Do not commit it.
+Fill in the Google OAuth, local session and `IMAGEKIT_PRIVATE_KEY` values in `.dev.vars`. The ImageKit URL endpoint and public key are configured in `cloudflare.config.ts`. Do not commit `.dev.vars`.
 
 Start the React + Worker development server:
 
@@ -59,7 +59,7 @@ npx cf auth login
 npm run deploy
 ```
 
-The D1 database is declared in `cloudflare.config.ts`. The `MEDIA` R2 binding intentionally omits a fixed bucket name, allowing `cf deploy` to provision its R2 bucket automatically on first deployment. The Durable Object namespace for `ChatRoom` is declared with SQLite storage. The automatically provisioned bucket name is managed by Cloudflare; the Worker accesses it through the `MEDIA` binding.
+The D1 database is declared in `cloudflare.config.ts`. Media uploads are stored in ImageKit; no Cloudflare R2 bucket or R2 billing is required. The ImageKit private key is supplied as a Worker secret. The Durable Object namespace for `ChatRoom` is declared with SQLite storage.
 
 3. Find the new D1 database UUID:
 
@@ -83,8 +83,9 @@ Before the first deployment, add these four values as **GitHub Actions repositor
 - `GOOGLE_CLIENT_SECRET` — matching Google OAuth client secret.
 - `SESSION_SECRET` — a long random value, for example generated with `openssl rand -base64 48`.
 - `ADMIN_SETUP_TOKEN` — a separate long, private value that you will enter once when claiming the sole administrator account. Keep a copy in a password manager.
+- `IMAGEKIT_PRIVATE_KEY` — the private API key from ImageKit Developer options → API keys. Never place it in frontend code or commit it to GitHub.
 
-The deployment workflow checks that all four secrets exist, writes them to a temporary, permission-restricted JSON file during the GitHub Actions run, and passes that file to `cf deploy --secrets-file`. The temporary file is removed automatically after deployment. Secret values are not committed to Git or printed in the workflow logs.
+The deployment workflow checks that all five application secrets exist, writes them to a temporary, permission-restricted JSON file during the GitHub Actions run, and passes that file to `cf deploy --secrets-file`. The temporary file is removed automatically after deployment. Secret values are not committed to Git or printed in the workflow logs.
 
 Keep the Cloudflare deployment credentials (`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`) in the same GitHub Actions secrets page. Do not put any of these values in source code, `.dev.vars.example`, or public website settings.
 
