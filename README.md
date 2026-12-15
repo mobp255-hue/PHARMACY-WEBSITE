@@ -77,14 +77,16 @@ Do this before testing sign-in, the admin console, opening hours, news or live c
 
 ## Configure application secrets
 
-After the first deployment, add these as **Worker secrets** for `mudamburi-pharmacy` in Cloudflare Dashboard → Workers & Pages → mudamburi-pharmacy → Settings → Variables and Secrets:
+Before the first deployment, add these four values as **GitHub Actions repository secrets** at [Settings → Secrets and variables → Actions](https://github.com/mobp255-hue/PHARMACY-WEBSITE/settings/secrets/actions):
 
-- `GOOGLE_CLIENT_ID`
-- `GOOGLE_CLIENT_SECRET`
-- `SESSION_SECRET` — generate a long random value, for example with `openssl rand -base64 48`.
-- `ADMIN_SETUP_TOKEN` — a separate, long, one-time setup value.
+- `GOOGLE_CLIENT_ID` — OAuth 2.0 Client ID for the Google Web application.
+- `GOOGLE_CLIENT_SECRET` — matching Google OAuth client secret.
+- `SESSION_SECRET` — a long random value, for example generated with `openssl rand -base64 48`.
+- `ADMIN_SETUP_TOKEN` — a separate long, private value that you will enter once when claiming the sole administrator account. Keep a copy in a password manager.
 
-Use Cloudflare Dashboard to create the four secrets together. This avoids accidentally replacing the Worker’s existing secret set when updating one secret at a time with CLI tooling. Keep all secret values out of Git and the public website.
+The deployment workflow checks that all four secrets exist, writes them to a temporary, permission-restricted JSON file during the GitHub Actions run, and passes that file to `cf deploy --secrets-file`. The temporary file is removed automatically after deployment. Secret values are not committed to Git or printed in the workflow logs.
+
+Keep the Cloudflare deployment credentials (`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`) in the same GitHub Actions secrets page. Do not put any of these values in source code, `.dev.vars.example`, or public website settings.
 
 ## Google sign-in
 
