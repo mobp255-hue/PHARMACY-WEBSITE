@@ -4,4 +4,3 @@ GOOGLE_CLIENT_ID=your-google-oauth-client-id
 GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
 SESSION_SECRET=replace-with-at-least-32-random-bytes
 ADMIN_SETUP_TOKEN=replace-with-a-long-one-time-setup-token
-AI_MODEL=@cf/openai/gpt-oss-120b
