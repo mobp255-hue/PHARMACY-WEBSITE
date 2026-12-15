@@ -1,123 +1,151 @@
 # Mudamburi Pharmacy — Cloudflare Edition
 
-A premium, responsive React website for Mudamburi Pharmacy, built to run entirely on Cloudflare.
+A premium, responsive React website for Mudamburi Pharmacy, designed to run on Cloudflare's application platform.
 
-## Stack
+## Technology
 
-- **React + Vite** for the customer-facing experience.
-- **Cloudflare Workers** for the API and site delivery.
-- **D1** for minimal customer profiles, news, announcements, opening hours and chat transcripts.
-- **R2** for administrator-uploaded images, videos and audio.
-- **Durable Objects** for real-time pharmacist/customer chat.
-- **Workers AI** for a medicine-information assistant.
-- **Google OpenID Connect** with `openid profile` only. The site does not request or store Google email addresses.
+- **React + Vite** for the website and premium responsive user experience.
+- **Cloudflare Workers** for the website API and application runtime.
+- **Cloudflare D1** for customer profiles, news, announcements, opening hours and chat transcripts.
+- **Cloudflare R2** for uploaded photographs, videos and audio.
+- **Cloudflare Durable Objects** for real-time pharmacist/customer chat.
+- **Cloudflare Workers AI** for the medicine information assistant.
+- **Google OpenID Connect** with the `openid profile` scopes only. Google email is not requested or stored.
 
-There is no Supabase dependency.
+There is no Supabase dependency. The current Cloudflare Vite plugin uses `cloudflare.config.ts` and the Cloudflare CLI (`cf`); `wrangler.jsonc` is intentionally not used.
 
-## What is implemented
+## Website features
 
-- Premium responsive landing page with a 3D medicine-inspired hero, scroll reveal effects, reduced-motion support and mobile layout.
-- Public opening-hours panel. Hours remain labelled unconfirmed until the administrator publishes a schedule.
-- Public news and announcement feed with image, video and audio playback.
-- Google sign-in/sign-up. The application stores the Google subject identifier, profile name and age; it does not request email, phone number or date of birth.
-- Personalised customer-to-pharmacy live chat with D1-persisted messages and Durable Object WebSocket delivery.
-- Pharmacy AI information assistant running through the Cloudflare Workers AI binding.
-- Single-administrator bootstrap. D1's singleton administrator table prevents a second admin account.
-- Admin dashboard for editing opening hours, publishing news/announcements, uploading media and replying to customer chats.
+- Premium forest-green, cream and gold visual design.
+- Animated 3D medicine-inspired hero, scroll-reveal effects, responsive mobile navigation and reduced-motion support.
+- Public pharmacy news and announcements, including administrator-uploaded photos, videos and audio.
+- Public opening-hours section. The schedule is explicitly marked unconfirmed until the administrator publishes all seven days.
+- Google sign-in and sign-up.
+- Customer profile asks for **name and age only**. The app does not request or store a Google email address, phone number or date of birth.
+- Private customer-to-pharmacy live chat with Durable Object WebSocket delivery and D1-persisted conversation history.
+- A pharmacy information AI assistant for general medicine and pharmaceutical questions.
+- One administrator account, enforced by a singleton D1 table. Only that account can publish, upload media, edit opening hours and reply to customer chats.
 
 ## Local development
 
-Prerequisites: Node.js 22+, npm and a Cloudflare account.
+Requirements: Node.js **22.18 or later**, npm and a Cloudflare account.
 
 ```bash
 npm install
 cp .dev.vars.example .dev.vars
+```
+
+Fill in the Google OAuth and local session values in `.dev.vars`. Do not commit it.
+
+Start the React + Worker development server:
+
+```bash
 npm run dev
 ```
 
-Fill the values in `.dev.vars` before testing OAuth, the AI assistant or admin setup. Keep that file private; it is ignored by Git.
+The Workers AI binding uses Cloudflare's remote inference service during development. AI usage may be billable under your Cloudflare plan.
 
-## One-time Cloudflare setup
+## First Cloudflare deployment
 
-Run the following from the repository root after signing in:
-
-```bash
-npx wrangler login
-npx wrangler d1 create mudamburi-pharmacy
-npx wrangler r2 bucket create mudamburi-pharmacy-media
-```
-
-Copy the D1 database ID returned by Wrangler into `wrangler.jsonc`, replacing `REPLACE_WITH_D1_DATABASE_ID`.
-
-Apply the D1 schema:
+1. Sign in to Cloudflare from the project directory:
 
 ```bash
-npx wrangler d1 migrations apply mudamburi-pharmacy --remote
+npx cf auth login
 ```
 
-Add the application secrets (Wrangler prompts for each value):
+2. Deploy the Worker and React static assets:
 
 ```bash
-npx wrangler secret put GOOGLE_CLIENT_ID
-npx wrangler secret put GOOGLE_CLIENT_SECRET
-npx wrangler secret put SESSION_SECRET
-npx wrangler secret put ADMIN_SETUP_TOKEN
+npm run deploy
 ```
 
-Use a long random value for `SESSION_SECRET` and a different, one-time random value for `ADMIN_SETUP_TOKEN`. Never place secrets in `wrangler.jsonc`, frontend code, or Git.
+The named D1 database and R2 bucket are declared in `cloudflare.config.ts`. Cloudflare can provision those resources on first deployment. The Durable Object namespace for `ChatRoom` is declared with SQLite storage.
 
-### Google sign-in configuration
-
-Create a Google OAuth 2.0 **Web application** client. Add these authorised redirect URIs:
-
-- `https://YOUR-WORKER-DOMAIN/api/auth/google/callback`
-- `https://mudamburipharmacy.co.zw/api/auth/google/callback` (when the custom domain is attached)
-
-The application requests only `openid profile`. The email scope is intentionally omitted. The callback verifies the ID token signature, issuer, audience and nonce before creating a user record.
-
-### Claim the one administrator account
-
-1. Deploy the site and sign in using the Google account that should own the pharmacy website.
-2. Complete the name and age profile.
-3. Open **Staff access** in the footer (or visit `/?adminSetup=1`).
-4. Enter the one-time `ADMIN_SETUP_TOKEN` configured in Cloudflare.
-5. After the account is claimed, remove the `ADMIN_SETUP_TOKEN` secret from the Worker settings. The administrator identity remains locked in D1.
-
-Only the first successful claim is accepted. The admin identity cannot be changed through the public website. A deliberate owner-operated D1 recovery procedure is required to transfer it.
-
-## Deploy to Cloudflare
-
-Build and deploy manually:
+3. Find the new D1 database UUID:
 
 ```bash
-npm run build
-npx wrangler deploy
+npx cf d1 list --name mudamburi-pharmacy
 ```
 
-The repository includes a GitHub Actions workflow that builds and deploys on pushes to `main`. Add these **GitHub repository Actions secrets** before enabling automatic deployment:
+4. Apply the schema and initial tables to that D1 database. Replace `<D1_DATABASE_UUID>` with the UUID from the previous command:
 
-- `CLOUDFLARE_API_TOKEN` — token with Workers Scripts, D1 and R2 permissions needed for deployment.
+```bash
+npx cf d1 migrations apply <D1_DATABASE_UUID> --dir ./migrations
+```
+
+Do this before testing sign-in, the admin console, opening hours, news or live chat. Future SQL changes should be added as new numbered files in `migrations/` and applied to the same database.
+
+## Configure application secrets
+
+After the first deployment, add these as **Worker secrets** for `mudamburi-pharmacy` in Cloudflare Dashboard → Workers & Pages → mudamburi-pharmacy → Settings → Variables and Secrets:
+
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `SESSION_SECRET` — generate a long random value, for example with `openssl rand -base64 48`.
+- `ADMIN_SETUP_TOKEN` — a separate, long, one-time setup value.
+
+You can also set a secret from the terminal with:
+
+```bash
+npx cf workers secrets update GOOGLE_CLIENT_ID --worker mudamburi-pharmacy
+```
+
+The CLI prompts for the secret value. Repeat for each secret. Never place production secrets in Git, source files or the public website.
+
+## Google sign-in
+
+Create a Google OAuth 2.0 **Web application** client. Add the following authorised redirect URI for the deployed host:
+
+```
+https://YOUR-WORKER-DOMAIN/api/auth/google/callback
+```
+
+After the custom domain is attached, also add:
+
+```
+https://mudamburipharmacy.co.zw/api/auth/google/callback
+```
+
+The app requests `openid profile` only. It does not request the `email` or `phone` scope. It stores the stable Google subject identifier internally for sign-in, together with the user's profile name and age.
+
+## Claim the single administrator account
+
+1. Deploy the website, apply the D1 migration and configure the Worker secrets.
+2. Sign in with the Google account that should own the pharmacy website.
+3. Complete the name and age profile.
+4. Open **Staff access** in the footer (or visit `/?adminSetup=1`).
+5. Enter the `ADMIN_SETUP_TOKEN` you configured in Cloudflare.
+
+The first valid claim becomes the sole administrator. The database enforces one administrator row, so another customer cannot claim a second admin account. Keep the setup token private; after the account is claimed, rotate it to a new random value.
+
+## Automatic GitHub deployment
+
+The repository includes a GitHub Actions workflow that runs the TypeScript check and production build on pushes to `main`. To enable automatic deployment, add these GitHub repository Actions secrets:
+
+- `CLOUDFLARE_API_TOKEN` — a Cloudflare API token with the permissions needed to deploy Workers and manage the project's D1, R2 and Durable Object resources.
 - `CLOUDFLARE_ACCOUNT_ID` — your Cloudflare account ID.
 
-Create the D1 database, R2 bucket, OAuth client and Worker secrets once before the first production deployment. The workflow deploys the Worker and static React assets; it does not create a Cloudflare account or OAuth credentials.
+When those two deployment secrets are absent, CI still checks and builds the site but skips the deployment step. Keep the application secrets in Cloudflare Worker Secrets rather than adding them to GitHub.
 
 ## Custom domain
 
-Add `mudamburipharmacy.co.zw` as a zone in Cloudflare, then follow Cloudflare's nameserver instructions at the domain registrar. After the zone is active, add the custom domain to the `mudamburi-pharmacy` Worker. Keep DNS, Worker hosting, D1, R2 and AI on Cloudflare.
+Add `mudamburipharmacy.co.zw` to your Cloudflare account as a zone. Once the zone is active, attach it to the `mudamburi-pharmacy` Worker using the Worker Custom Domains settings. If the domain is currently registered through another registrar, update its nameservers to the values Cloudflare provides. The custom domain must be active before using it as the Google OAuth redirect URI.
 
 ## Privacy and clinical safety
 
-- Account profile fields are limited to **name and age**. Google email is not requested or stored.
-- Live-chat messages are stored in D1 so a customer and the administrator can continue a conversation. Customers should not send national ID numbers, payment details or unrelated sensitive identifiers.
-- Do not put patient records, prescriptions, passwords or secrets into public announcements.
-- The AI assistant provides general educational medicine information. It does not diagnose, prescribe or replace a pharmacist or clinician. Possible overdose, severe allergic reaction, breathing difficulty or another emergency must be handled through urgent medical care, not this website.
-- Before public launch, the pharmacy owner must verify the real opening hours, Google OAuth consent configuration, privacy notice, applicable Zimbabwean data-protection obligations and that the person responding to clinical consultations is appropriately qualified.
+- Account profile data is limited to **name and age**. Google email is not requested or stored.
+- Live-chat messages are stored in D1 so customers and the administrator can continue their conversations. The interface tells customers not to send national ID numbers, payment details or unrelated sensitive information.
+- Do not publish patient information, prescriptions or personal health records in public announcements.
+- The AI assistant provides general educational medicine information. It does not diagnose, prescribe, calculate personalised prescription doses or replace a pharmacist or clinician. Suspected overdose, severe allergic reaction, breathing difficulty or another emergency requires urgent medical care.
+- Before public launch, the pharmacy owner must verify the actual opening hours, the administrator's professional qualifications for clinical consultations, the Google OAuth configuration, the site's privacy notice and applicable Zimbabwean privacy/data-protection obligations.
 
 ## Useful commands
 
 ```bash
 npm run typecheck
 npm run build
-npx wrangler d1 migrations list mudamburi-pharmacy --remote
-npx wrangler deploy
+npm run dev
+npm run deploy
+npx cf d1 list --name mudamburi-pharmacy
+npx cf r2 buckets list
 ```
