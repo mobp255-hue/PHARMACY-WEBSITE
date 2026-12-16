@@ -16,8 +16,8 @@ const required = [
 const values = { ...process.env };
 const localVars = join(process.cwd(), ".dev.vars");
 if (existsSync(localVars)) {
-  for (const line of readFileSync(localVars, "utf8").split(/\\r?\\n/)) {
-    const match = line.match(/^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.*?)\\s*$/);
+  for (const line of readFileSync(localVars, "utf8").split(/\r?\n/)) {
+    const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
     if (!match || match[1] in values) continue;
     let value = match[2];
     if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
@@ -29,7 +29,7 @@ if (existsSync(localVars)) {
 
 const missing = required.filter((key) => !values[key]);
 if (missing.length) {
-  console.error(`Deployment stopped. Missing secrets: ${missing.join(", ")}`);
+  console.error(\`Deployment stopped. Missing secrets: \${missing.join(", ")}\`);
   console.error("Set them in Cloudflare Workers Builds > Settings > Build > Build variables and secrets, or in your local .dev.vars file.");
   process.exit(1);
 }
