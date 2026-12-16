@@ -589,7 +589,7 @@ function App() {
   const visibleNews = allNews.slice((safeNewsPage - 1) * newsPageSize, safeNewsPage * newsPageSize);
   useEffect(() => { if (newsPage > newsPageCount) setNewsPage(newsPageCount); }, [newsPage, newsPageCount]);
   const hoursReady = hours.every((day) => day.closed || (day.open && day.close));
-  const isContactPage = window.location.pathname.replace(/\\/+$/, "") === "/contact";
+  const isContactPage = window.location.pathname.replace(/\/+$/, "") === "/contact";
 
   return <div className="site-shell" id="top">
     <div className="announcement-strip"><span className="strip-dot" />Thoughtful care. Clear answers. A healthier everyday.</div>
