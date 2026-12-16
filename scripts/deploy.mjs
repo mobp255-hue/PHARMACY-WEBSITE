@@ -29,7 +29,7 @@ if (existsSync(localVars)) {
 
 const missing = required.filter((key) => !values[key]);
 if (missing.length) {
-  console.error(\`Deployment stopped. Missing secrets: \${missing.join(", ")}\`);
+  console.error(`Deployment stopped. Missing secrets: ${missing.join(", ")}`);
   console.error("Set them in Cloudflare Workers Builds > Settings > Build > Build variables and secrets, or in your local .dev.vars file.");
   process.exit(1);
 }
