@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Canvas } from "@react-three/fiber";
-import { Float, Sparkles } from "@react-three/drei";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Float } from "@react-three/drei";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import {
   ArrowDown, ArrowRight, ArrowUpRight, AudioLines, BadgeCheck, Bell, BookOpen,
@@ -37,6 +37,24 @@ function Brand({ light = false }: { light?: boolean }) {
   </a>;
 }
 
+function LandingVideo() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const startPlayback = () => {
+      video.currentTime = 0;
+      void video.play().catch(() => undefined);
+    };
+    startPlayback();
+    const replay = window.setInterval(startPlayback, 30_000);
+    return () => window.clearInterval(replay);
+  }, []);
+  return <video ref={videoRef} className="hero-video" autoPlay muted loop playsInline preload="metadata" poster="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1920&q=80" aria-hidden="true">
+    <source src="https://videos.pexels.com/video-files/8667849/8667849-hd_1920_1080_25fps.mp4" type="video/mp4" />
+  </video>;
+}
+
 function CapsuleScene() {
   const geometry = useMemo(() => new THREE.CapsuleGeometry(0.36, 0.92, 8, 20), []);
   const small = useMemo(() => new THREE.SphereGeometry(0.23, 32, 32), []);
@@ -69,6 +87,14 @@ function CapsuleScene() {
 
 
 function PharmacyScene() {
+  const bottleGroup = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (!bottleGroup.current) return;
+    const t = clock.elapsedTime;
+    bottleGroup.current.rotation.y = -0.24 + Math.sin(t * 0.32) * 0.22;
+    bottleGroup.current.rotation.x = 0.02 + Math.sin(t * 0.21) * 0.025;
+    bottleGroup.current.position.y = -0.05 + Math.sin(t * 0.72) * 0.055;
+  });
   const capsule = useMemo(() => new THREE.CapsuleGeometry(0.16, 0.42, 8, 20), []);
   const tablet = useMemo(() => new THREE.CylinderGeometry(0.16, 0.16, 0.07, 40), []);
   const bottle = useMemo(() => new THREE.CylinderGeometry(0.48, 0.48, 1.55, 64, 1, false), []);
@@ -81,7 +107,7 @@ function PharmacyScene() {
     <pointLight position={[-4, 1, 2]} intensity={2.4} color="#b8ed38" />
     <pointLight position={[2, -3, 1]} intensity={1.8} color="#8ac7a0" />
     <Float speed={1.05} rotationIntensity={0.16} floatIntensity={0.35}>
-      <group position={[-0.92, -0.05, 0]} rotation={[0.02, -0.24, -0.12]}>
+      <group ref={bottleGroup} position={[-0.92, -0.05, 0]} rotation={[0.02, -0.24, -0.12]}>
         <mesh geometry={bottle} position={[0, 0, 0]}>
           <meshPhysicalMaterial color="#c77a28" roughness={0.2} metalness={0.05} clearcoat={0.9} transparent opacity={0.92} />
         </mesh>
@@ -131,7 +157,7 @@ function PharmacyScene() {
         <meshPhysicalMaterial color="#f4f7e9" roughness={0.18} clearcoat={1} />
       </mesh>
     </Float>
-    <Sparkles count={55} scale={[4.8, 3.8, 2.4]} size={2.1} speed={0.22} color="#d9f6a5" />
+    
   </Canvas>;
 }
 
@@ -523,9 +549,7 @@ function App() {
 
     <main>
       <section className="hero-section">
-        <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1920&q=80" aria-hidden="true">
-          <source src="https://videos.pexels.com/video-files/8667849/8667849-hd_1920_1080_25fps.mp4" type="video/mp4" />
-        </video>
+        <LandingVideo />
         <div className="hero-video-overlay" />
         <div className="hero-glow hero-glow-one" /><div className="hero-glow hero-glow-two" />
         <div className="hero-content">
