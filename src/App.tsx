@@ -81,7 +81,7 @@ function CapsuleScene() {
         </mesh>
       </group>
     </Float>
-    <Sparkles count={42} scale={5.2} size={2.2} speed={0.3} color="#d0e7bb" />
+
   </Canvas>;
 }
 
