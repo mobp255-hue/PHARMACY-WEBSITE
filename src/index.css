@@ -211,9 +211,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .announcement-card { background: #edf7df; border-color: #d7e9c7; }
 .news-media { background: #edf6e4; }
 .empty-icon { background: #e8f6d9; color: #47752b; }
-.hero-section { position: relative; overflow: hidden; background: linear-gradient(115deg,rgba(10,42,25,.88),rgba(20,66,35,.78)); }
-.hero-video { position: absolute; inset: 0; z-index: -3; width: 100%; height: 100%; object-fit: cover; object-position: center 42%; opacity: .48; filter: saturate(.72) contrast(1.06); pointer-events: none; }
-.hero-video-overlay { position: absolute; inset: 0; z-index: -2; background: linear-gradient(90deg,rgba(7,35,20,.93) 0%,rgba(12,51,28,.78) 48%,rgba(12,49,27,.48) 100%),linear-gradient(0deg,rgba(7,35,20,.42),rgba(7,35,20,.12)); pointer-events: none; }
+.hero-section { position: relative; overflow: hidden; background: #dff2c8; }
+.hero-video { position: absolute; inset: 0; z-index: -3; width: 100%; height: 100%; object-fit: cover; object-position: center 42%; opacity: .96; filter: saturate(1.04) contrast(1.02); pointer-events: none; }
+.hero-video-overlay { position: absolute; inset: 0; z-index: -2; background: linear-gradient(90deg,rgba(10,35,20,.22) 0%,rgba(10,35,20,.08) 48%,rgba(10,35,20,0) 78%); pointer-events: none; }
 .hero-section:before { opacity: .09; }
 .hero-art { z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
