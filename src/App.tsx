@@ -42,17 +42,29 @@ function LandingVideo() {
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    const startPlayback = () => {
-      video.currentTime = 0;
-      void video.play().catch(() => undefined);
+    // Try several published Pexels pharmacy clips so one unavailable asset
+    // does not leave the hero without motion.
+    const sources = [
+      "https://videos.pexels.com/video-files/8657656/8657656-hd_1920_1080_25fps.mp4",
+      "https://videos.pexels.com/video-files/8667842/8667842-hd_1920_1080_25fps.mp4",
+      "https://videos.pexels.com/video-files/8657620/8657620-hd_1920_1080_25fps.mp4",
+    ];
+    let sourceIndex = 0;
+    const playCurrent = () => { void video.play().catch(() => undefined); };
+    const tryNextSource = () => {
+      if (sourceIndex >= sources.length) return;
+      video.src = sources[sourceIndex++];
+      video.load();
     };
-    startPlayback();
-    const replay = window.setInterval(startPlayback, 30_000);
-    return () => window.clearInterval(replay);
+    video.addEventListener("loadeddata", playCurrent);
+    video.addEventListener("error", tryNextSource);
+    tryNextSource();
+    return () => {
+      video.removeEventListener("loadeddata", playCurrent);
+      video.removeEventListener("error", tryNextSource);
+    };
   }, []);
-  return <video ref={videoRef} className="hero-video" autoPlay muted loop playsInline preload="metadata" poster="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1920&q=80" aria-hidden="true">
-    <source src="https://videos.pexels.com/video-files/8667456/8667456-hd_1920_1080_25fps.mp4" type="video/mp4" />
-  </video>;
+  return <video ref={videoRef} className="hero-video" autoPlay muted loop playsInline preload="auto" poster="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1920&q=80" aria-hidden="true" />;
 }
 
 function CapsuleScene() {
