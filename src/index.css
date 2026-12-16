@@ -318,3 +318,43 @@ body, .site-shell { color: #193522; background: #f6faef; }
   .brand-symbol { width: 38px; height: 38px; border-radius: 12px; }
   .brand-symbol svg { width: 28px; height: 28px; }
 }
+
+
+/* Dedicated pharmacy contact page */
+.contact-page { min-height: calc(100vh - 150px); background: #f6faef; color: #193522; }
+.contact-hero { padding: 82px 7vw 54px; text-align: center; background: radial-gradient(ellipse at 50% 0%, #e4f4d2 0%, #f6faef 70%); }
+.contact-hero h1 { margin: 14px auto 15px; max-width: 850px; color: #173b25; font: 800 clamp(38px,5.2vw,66px)/1.08 "Manrope",sans-serif; letter-spacing: -.055em; }
+.contact-hero h1 em { color: #527d2d; font-style: normal; }
+.contact-hero p { max-width: 580px; margin: 0 auto; color: #4c6250; font-size: 15px; line-height: 1.8; }
+.contact-content { width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 18px 0 76px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.contact-details-card { padding: 30px; border: 1px solid #d8e5d2; border-radius: 18px; background: #fff; box-shadow: 0 14px 40px rgba(23,59,37,.055); }
+.contact-card-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 23px; }
+.contact-icon { width: 46px; height: 46px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 14px; background: #eaf5dc; color: #376b28; }
+.contact-card-heading .eyebrow { display: block; margin-bottom: 4px; font-size: 9px; letter-spacing: .16em; }
+.contact-card-heading h2 { margin: 0; color: #173b25; font: 750 22px "Manrope",sans-serif; }
+.contact-details-card address { color: #405b46; font-size: 16px; font-style: normal; line-height: 1.9; }
+.contact-map-link, .contact-email-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; color: #376b28; font-size: 12px; font-weight: 800; text-decoration: none; }
+.contact-map-link:hover, .contact-email-link:hover { color: #173b25; text-decoration: underline; }
+.contact-method-list { display: grid; gap: 7px; }
+.contact-method { min-height: 58px; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 11px; color: #193522; text-decoration: none; transition: background .18s, transform .18s; }
+.contact-method:hover { background: #f0f7e9; transform: translateX(2px); }
+.contact-method-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: #edf6e4; color: #47752b; flex: 0 0 auto; }
+.contact-method > span:nth-child(2) { display: grid; gap: 3px; }
+.contact-method small { color: #647967; font-size: 10px; }
+.contact-method strong { color: #24482e; font-size: 14px; }
+.contact-method-arrow { margin-left: auto; color: #72916a; }
+.contact-email-card { grid-column: 1 / -1; }
+.contact-email-link { margin-top: 0; font-size: 15px; overflow-wrap: anywhere; }
+.contact-bottom { padding: 42px 20px 58px; text-align: center; background: #eaf4df; }
+.contact-bottom h2 { margin: 0 0 9px; color: #173b25; font: 750 25px "Manrope",sans-serif; }
+.contact-bottom p { margin: 0; color: #526b56; font-size: 12px; }
+@media (max-width: 760px) {
+  .contact-hero { padding: 60px 22px 38px; }
+  .contact-hero p { font-size: 12px; }
+  .contact-content { width: calc(100% - 32px); padding: 10px 0 52px; grid-template-columns: 1fr; gap: 12px; }
+  .contact-details-card { padding: 23px 20px; }
+  .contact-email-card { grid-column: auto; }
+  .contact-card-heading h2 { font-size: 20px; }
+  .contact-details-card address { font-size: 14px; }
+  .contact-bottom h2 { font-size: 21px; }
+}
