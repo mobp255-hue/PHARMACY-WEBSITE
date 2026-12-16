@@ -219,11 +219,3 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (prefers-reduced-motion: reduce) {
   .hero-video { display: none; }
 }
-
-
-/* AI section: replace the abstract green ornament with a real care moment */
-.assistant-decoration { overflow: hidden; border-radius: 26px; max-width: 480px; height: 350px; background: #eaf4e2; box-shadow: 0 24px 65px rgba(0,0,0,.2); }
-.assistant-care-image { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 42%; border-radius: inherit; }
-@media (max-width: 760px) {
-  .assistant-decoration { height: 260px; max-width: 100%; width: 100%; border-radius: 20px; }
-}
