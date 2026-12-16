@@ -396,6 +396,7 @@ function App() {
   const [setupOpen, setSetupOpen] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [notice, setNotice] = useState("");
+  const [newsPage, setNewsPage] = useState(1);
   const reducedMotion = useReducedMotion();
 
   async function refreshContent() {
@@ -425,7 +426,12 @@ function App() {
     setChatOpen(true);
   }
   const announced = posts.find((post) => post.kind === "announcement");
-  const visibleNews = posts.filter((post) => post.kind === "news").slice(0, 3);
+  const allNews = posts.filter((post) => post.kind === "news");
+  const newsPageSize = 6;
+  const newsPageCount = Math.max(1, Math.ceil(allNews.length / newsPageSize));
+  const safeNewsPage = Math.min(newsPage, newsPageCount);
+  const visibleNews = allNews.slice((safeNewsPage - 1) * newsPageSize, safeNewsPage * newsPageSize);
+  useEffect(() => { if (newsPage > newsPageCount) setNewsPage(newsPageCount); }, [newsPage, newsPageCount]);
   const hoursReady = hours.every((day) => day.closed || (day.open && day.close));
 
   return <div className="site-shell" id="top">
@@ -489,10 +495,22 @@ function App() {
 
       <section className="updates-section section-pad" id="updates">
         <Reveal className="section-topline"><div><span className="eyebrow">FROM THE PHARMACY</span><h2>News, notes & <em>good to know.</em></h2></div><span className="updates-side-note">Updates published by the pharmacy team</span></Reveal>
-        {visibleNews.length ? <div className="news-grid">{visibleNews.map((post,index) => <Reveal key={post.id} className={"news-card news-card-" + index} delay={index*0.08}>
-          <div className="news-media">{post.mediaUrl ? <MediaPreview post={post} /> : <div className="news-placeholder"><div className="news-placeholder-mark"><Plus size={22} /></div><span>MUDAMBURI PHARMACY</span><small>Care, with clarity.</small></div>}</div>
-          <div className="news-card-body"><span className="news-kind">{post.kind === "announcement" ? "ANNOUNCEMENT" : "PHARMACY NEWS"} <span>{new Date(post.createdAt).toLocaleDateString()}</span></span><h3>{post.title}</h3><p>{post.body || "An update from the Mudamburi Pharmacy team."}</p></div>
-        </Reveal>)}</div> : <div className="empty-updates"><div className="empty-icon"><BookOpen size={23} /></div><div><strong>Updates will appear here.</strong><p>When the pharmacy team shares news, announcements, photos, videos or audio, you will find them in this space.</p></div></div>}
+        {visibleNews.length ? <>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={safeNewsPage} className="news-grid" initial={reducedMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={reducedMotion ? undefined : { opacity: 0, y: -10 }} transition={{ duration: reducedMotion ? 0 : 0.28, ease: "easeOut" }}>
+              {visibleNews.map((post,index) => <motion.article key={post.id} className={"news-card news-card-" + index} layout initial={reducedMotion ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.32, delay: reducedMotion ? 0 : index * 0.045 }}>
+                <div className="news-media">{post.mediaUrl ? <MediaPreview post={post} /> : <div className="news-placeholder"><div className="news-placeholder-mark"><Plus size={22} /></div><span>MUDAMBURI PHARMACY</span><small>Care, with clarity.</small></div>}</div>
+                <div className="news-card-body"><span className="news-kind">{post.kind === "announcement" ? "ANNOUNCEMENT" : "PHARMACY NEWS"} <span>{new Date(post.createdAt).toLocaleDateString()}</span></span><h3>{post.title}</h3><p>{post.body || "An update from the Mudamburi Pharmacy team."}</p></div>
+              </motion.article>)}
+            </motion.div>
+          </AnimatePresence>
+          {newsPageCount > 1 && <nav className="news-pagination" aria-label="News pages">
+            <button type="button" className="pagination-button" onClick={() => setNewsPage((page) => Math.max(1, page - 1))} disabled={safeNewsPage === 1} aria-label="Previous news page">Previous</button>
+            <div className="pagination-pages">{Array.from({ length: newsPageCount }, (_, index) => index + 1).map((page) => <button type="button" key={page} className={"pagination-page" + (page === safeNewsPage ? " active" : "")} onClick={() => setNewsPage(page)} aria-label={"Go to news page " + page} aria-current={page === safeNewsPage ? "page" : undefined}>{page}</button>)}</div>
+            <button type="button" className="pagination-button" onClick={() => setNewsPage((page) => Math.min(newsPageCount, page + 1))} disabled={safeNewsPage === newsPageCount} aria-label="Next news page">Next</button>
+            <span className="pagination-status">Page {safeNewsPage} of {newsPageCount}</span>
+          </nav>}
+        </> : <div className="empty-updates"><div className="empty-icon"><BookOpen size={23} /></div><div><strong>Updates will appear here.</strong><p>When the pharmacy team shares news, announcements, photos, videos or audio, you will find them in this space.</p></div></div>}
       </section>
 
       <section className="hours-section section-pad" id="hours">
