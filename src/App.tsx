@@ -507,29 +507,59 @@ function ContactPage() {
     { label: "WhatsApp", value: "0773 231 962", href: "https://wa.me/263773231962", icon: <MessageCircle size={19} /> },
     { label: "WhatsApp", value: "0715 451 973", href: "https://wa.me/263715451973", icon: <MessageCircle size={19} /> },
   ];
+  const mapQuery = encodeURIComponent("11129 Mudamburi Street, Chivi G.P, Chivi, Zimbabwe");
+  const wellnessQuotes = [
+    { quote: "Take care of your body. It’s the only place you have to live.", note: "A reminder to make your wellbeing a priority." },
+    { quote: "Small healthy choices, made consistently, can make a meaningful difference.", note: "Build habits that support your everyday health." },
+    { quote: "When it comes to your health, asking questions is a strength.", note: "Speak with a qualified healthcare professional when you need guidance." },
+  ];
   return <main className="contact-page">
     <section className="contact-hero">
-      <span className="eyebrow">WE’RE HERE TO HELP</span>
-      <h1>Contact <em>Mudamburi Pharmacy.</em></h1>
-      <p>Need directions, have a question, or want to speak with our team? Reach us using the details below.</p>
+      <span className="eyebrow">YOUR HEALTH, OUR PRIORITY</span>
+      <h1>We’re here for <em>your wellbeing.</em></h1>
+      <p>Visit Mudamburi Pharmacy in Chivi, call our team, or send us a message. We’ll be glad to hear from you.</p>
+      <span className="contact-hero-mark" aria-hidden="true"><HeartPulse size={22} /></span>
     </section>
     <section className="contact-content">
       <div className="contact-details-card">
-        <div className="contact-card-heading"><span className="contact-icon"><MapPin size={21} /></span><div><span className="eyebrow">VISIT US</span><h2>Our location</h2></div></div>
+        <div className="contact-card-heading"><span className="contact-icon"><MapPin size={21} /></span><div><span className="eyebrow">VISIT US</span><h2>Find our pharmacy</h2></div></div>
         <address>11129 Mudamburi Street<br />Chivi G.P<br />Chivi, Zimbabwe</address>
-        <a className="contact-map-link" href="https://www.google.com/maps/search/?api=1&query=11129+Mudamburi+Street+Chivi+Zimbabwe" target="_blank" rel="noreferrer">Get directions <ArrowUpRight size={16} /></a>
+        <a className="contact-map-link" href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noreferrer">Open directions in Google Maps <ArrowUpRight size={16} /></a>
       </div>
       <div className="contact-details-card">
         <div className="contact-card-heading"><span className="contact-icon"><Phone size={21} /></span><div><span className="eyebrow">CALL OR MESSAGE</span><h2>Phone & WhatsApp</h2></div></div>
         <div className="contact-method-list">
-          {contacts.map((item, index) => <a className="contact-method" href={item.href} key={item.value}>
+          {contacts.map((item) => <a className="contact-method" href={item.href} key={item.value}>
             <span className="contact-method-icon">{item.icon}</span><span><small>{item.label}</small><strong>{item.value}</strong></span><ArrowUpRight className="contact-method-arrow" size={16} />
           </a>)}
         </div>
       </div>
       <div className="contact-details-card contact-email-card">
-        <div className="contact-card-heading"><span className="contact-icon"><Mail size={21} /></span><div><span className="eyebrow">EMAIL US</span><h2>Email address</h2></div></div>
+        <div className="contact-card-heading"><span className="contact-icon"><Mail size={21} /></span><div><span className="eyebrow">EMAIL US</span><h2>We’re one message away</h2></div></div>
         <a className="contact-email-link" href="mailto:mudamburipharm23@gmail.com">mudamburipharm23@gmail.com <ArrowUpRight size={16} /></a>
+      </div>
+      <section className="contact-map-card">
+        <div className="contact-map-heading">
+          <span className="contact-icon"><MapPin size={21} /></span>
+          <div><span className="eyebrow">COME AND SEE US</span><h2>Find us in Chivi</h2><p>Use the map to explore the area or open Google Maps for directions.</p></div>
+        </div>
+        <iframe
+          className="contact-google-map"
+          title="Google Map showing the search area for Mudamburi Pharmacy, 11129 Mudamburi Street, Chivi, Zimbabwe"
+          src={`https://www.google.com/maps?q=${mapQuery}&output=embed`}
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          allowFullScreen
+        />
+        <a className="contact-map-link" href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noreferrer">View larger map & get directions <ArrowUpRight size={16} /></a>
+      </section>
+    </section>
+    <section className="contact-wellness">
+      <div className="contact-wellness-heading"><span className="eyebrow">A LITTLE REMINDER FROM US</span><h2>Healthy living starts with <em>small steps.</em></h2><p>Thoughts to inspire a healthier, more mindful day.</p></div>
+      <div className="contact-quote-grid">
+        {wellnessQuotes.map((item, index) => <article className="contact-quote-card" key={item.quote}>
+          <span className="contact-quote-mark">“</span><p>{item.quote}</p><small>{item.note}</small>
+        </article>)}
       </div>
     </section>
     <section className="contact-bottom">
