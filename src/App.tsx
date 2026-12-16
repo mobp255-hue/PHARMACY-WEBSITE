@@ -32,7 +32,7 @@ const defaultHours: DayHours[] = [
 
 function Brand({ light = false }: { light?: boolean }) {
   return <a className={"brand" + (light ? " brand-light" : "")} href="#top" aria-label="Mudamburi Pharmacy home">
-    <span className="brand-symbol"><Plus size={21} strokeWidth={3.1} /><span /></span>
+    <span className="brand-symbol" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 15.5h20l-2.2 8.1a3 3 0 0 1-2.9 2.2H11a3 3 0 0 1-2.9-2.2L6 15.5Z"/><path d="m12 5 11 11M10 7l-2 2M22 4l-2 2"/></svg><span /></span>
     <span className="brand-wordmark"><strong>MUDAMBURI</strong><small>PHARMACY & WELLNESS</small></span>
   </a>;
 }
@@ -455,6 +455,10 @@ function App() {
 
     <main>
       <section className="hero-section">
+        <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1920&q=80" aria-hidden="true">
+          <source src="https://videos.pexels.com/video-files/8667849/8667849-hd_1920_1080_25fps.mp4" type="video/mp4" />
+        </video>
+        <div className="hero-video-overlay" />
         <div className="hero-glow hero-glow-one" /><div className="hero-glow hero-glow-two" />
         <div className="hero-content">
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }} className="hero-copy">
