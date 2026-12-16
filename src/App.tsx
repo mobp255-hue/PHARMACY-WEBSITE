@@ -67,6 +67,74 @@ function CapsuleScene() {
   </Canvas>;
 }
 
+
+function PharmacyScene() {
+  const capsule = useMemo(() => new THREE.CapsuleGeometry(0.16, 0.42, 8, 20), []);
+  const tablet = useMemo(() => new THREE.CylinderGeometry(0.16, 0.16, 0.07, 40), []);
+  const bottle = useMemo(() => new THREE.CylinderGeometry(0.48, 0.48, 1.55, 64, 1, false), []);
+  const cap = useMemo(() => new THREE.CylinderGeometry(0.51, 0.51, 0.25, 64), []);
+  const label = useMemo(() => new THREE.CylinderGeometry(0.486, 0.486, 0.62, 64, 1, true), []);
+  const blister = useMemo(() => new THREE.BoxGeometry(1.48, 0.88, 0.075), []);
+  return <Canvas camera={{ position: [0, 0, 6.5], fov: 38 }} dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }} className="assistant-canvas">
+    <ambientLight intensity={1.45} />
+    <directionalLight position={[4, 5, 6]} intensity={3.1} color="#fff5df" />
+    <pointLight position={[-4, 1, 2]} intensity={2.4} color="#b8ed38" />
+    <pointLight position={[2, -3, 1]} intensity={1.8} color="#8ac7a0" />
+    <Float speed={1.05} rotationIntensity={0.16} floatIntensity={0.35}>
+      <group position={[-0.92, -0.05, 0]} rotation={[0.02, -0.24, -0.12]}>
+        <mesh geometry={bottle} position={[0, 0, 0]}>
+          <meshPhysicalMaterial color="#c77a28" roughness={0.2} metalness={0.05} clearcoat={0.9} transparent opacity={0.92} />
+        </mesh>
+        <mesh geometry={cap} position={[0, 0.91, 0]}>
+          <meshStandardMaterial color="#f4f5e9" roughness={0.3} />
+        </mesh>
+        <mesh geometry={label} position={[0, -0.08, 0.012]}>
+          <meshStandardMaterial color="#f8fbf2" roughness={0.68} />
+        </mesh>
+        <mesh position={[0, -0.08, 0.49]} rotation={[0, 0, 0]}>
+          <boxGeometry args={[0.12, 0.42, 0.035]} />
+          <meshStandardMaterial color="#5d9639" />
+        </mesh>
+        <mesh position={[0, -0.08, 0.51]}>
+          <boxGeometry args={[0.38, 0.12, 0.035]} />
+          <meshStandardMaterial color="#5d9639" />
+        </mesh>
+        <mesh position={[0, 0.55, 0]}>
+          <cylinderGeometry args={[0.49, 0.49, 0.06, 48]} />
+          <meshStandardMaterial color="#e5b66e" roughness={0.28} />
+        </mesh>
+      </group>
+    </Float>
+    <Float speed={1.35} rotationIntensity={0.24} floatIntensity={0.42}>
+      <group position={[0.95, -0.62, 0.15]} rotation={[0.16, -0.18, -0.3]}>
+        <mesh geometry={blister}>
+          <meshPhysicalMaterial color="#dce8dd" metalness={0.68} roughness={0.26} clearcoat={0.8} />
+        </mesh>
+        {Array.from({ length: 8 }, (_, i) => <group key={i} position={[-0.53 + (i % 4) * 0.35, i < 4 ? 0.2 : -0.2, 0.075]}>
+          <mesh geometry={tablet} rotation={[Math.PI / 2, 0, 0]}>
+            <meshPhysicalMaterial color={i % 3 === 0 ? "#b8ed38" : "#f7f8ef"} roughness={0.24} clearcoat={0.7} />
+          </mesh>
+          <mesh position={[0, 0, 0.045]}>
+            <sphereGeometry args={[0.105, 24, 16]} />
+            <meshPhysicalMaterial color={i % 3 === 0 ? "#b8ed38" : "#f7f8ef"} roughness={0.24} />
+          </mesh>
+        </group>)}
+      </group>
+    </Float>
+    <Float speed={1.7} rotationIntensity={0.55} floatIntensity={0.8}>
+      <mesh geometry={capsule} position={[1.3, 0.95, 0.35]} rotation={[0.3, 0.2, -0.72]}>
+        <meshPhysicalMaterial color="#b8ed38" roughness={0.2} clearcoat={1} />
+      </mesh>
+    </Float>
+    <Float speed={1.2} rotationIntensity={0.45} floatIntensity={0.65}>
+      <mesh geometry={capsule} position={[-0.12, 1.15, -0.5]} rotation={[0.5, 0.1, 0.9]} scale={0.7}>
+        <meshPhysicalMaterial color="#f4f7e9" roughness={0.18} clearcoat={1} />
+      </mesh>
+    </Float>
+    <Sparkles count={55} scale={[4.8, 3.8, 2.4]} size={2.1} speed={0.22} color="#d9f6a5" />
+  </Canvas>;
+}
+
 function Reveal({ children, className = "", delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
   const reduced = useReducedMotion();
   return <motion.div className={className} initial={reduced ? false : { opacity: 0, y: 26 }} whileInView={{ opacity: 1, y: 0 }}
@@ -494,7 +562,7 @@ function App() {
       </section>
 
       <section className="assistant-section section-pad" id="assistant">
-        <Reveal className="assistant-decoration"><div className="assistant-orbit" /><div className="assistant-orbit orbit-two" /><div className="assistant-center"><Pill size={45} /></div><span className="deco-dot dot-a" /><span className="deco-dot dot-b" /><span className="deco-dot dot-c" /></Reveal>
+        <Reveal className="assistant-decoration"><div className="assistant-scene-glow" /><PharmacyScene /><span className="scene-caption">CARE • SCIENCE • WELLNESS</span></Reveal>
         <Reveal className="assistant-copy"><span className="eyebrow eyebrow-light">ASK. LEARN. FEEL INFORMED.</span><h2>Medicine questions deserve <em>thoughtful answers.</em></h2><p>Ask our AI pharmacy information assistant about how medicines work, medicine safety, common side effects and what to discuss with a pharmacist.</p><ul className="assistant-points"><li><CheckCircle2 size={17} /> Clear explanations, without unnecessary jargon</li><li><CheckCircle2 size={17} /> General information about medicine use and safety</li><li><CheckCircle2 size={17} /> Knows when to direct you to a human professional</li></ul><button className="button button-gold" onClick={() => setAssistantOpen(true)}>Ask the pharmacy assistant <ArrowUpRight size={17} /></button><small className="assistant-small">AI-generated information is not a diagnosis or prescription.</small></Reveal>
       </section>
 
