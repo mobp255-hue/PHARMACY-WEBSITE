@@ -358,3 +358,67 @@ body, .site-shell { color: #193522; background: #f6faef; }
   .contact-details-card address { font-size: 14px; }
   .contact-bottom h2 { font-size: 21px; }
 }
+
+
+/* Contact page: richer pharmacy-green identity, embedded map and wellness quotes */
+.contact-page { background: #f3f8ed; }
+.contact-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 86px 7vw 68px;
+  background: radial-gradient(ellipse at 50% -12%, #d7f0bd 0%, #eaf5df 45%, #f3f8ed 82%);
+}
+.contact-hero::before, .contact-hero::after {
+  content: ""; position: absolute; border: 1px solid rgba(69,119,54,.13); border-radius: 50%; pointer-events: none;
+}
+.contact-hero::before { width: 360px; height: 360px; left: -170px; top: -190px; }
+.contact-hero::after { width: 440px; height: 440px; right: -205px; bottom: -300px; }
+.contact-hero h1 { color: #143d25; }
+.contact-hero h1 em { color: #568b2f; }
+.contact-hero p { color: #405d46; }
+.contact-hero-mark { width: 48px; height: 48px; margin: 25px auto 0; display: grid; place-items: center; border-radius: 16px; color: #285a32; background: #d9efbd; box-shadow: 0 8px 20px rgba(44,91,46,.09); }
+.contact-content { align-items: stretch; }
+.contact-details-card, .contact-map-card {
+  border-color: #d2e3c8;
+  box-shadow: 0 16px 42px rgba(24,65,36,.065);
+}
+.contact-details-card { border-radius: 20px; }
+.contact-icon, .contact-method-icon { background: #e4f2d8; color: #356d35; }
+.contact-map-link, .contact-email-link { color: #356d35; }
+.contact-method:hover { background: #edf6e7; }
+.contact-map-card {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 27px;
+  border: 1px solid #d2e3c8;
+  border-radius: 20px;
+  background: #fff;
+}
+.contact-map-heading { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 19px; }
+.contact-map-heading h2 { margin: 2px 0 5px; color: #173b25; font: 750 22px "Manrope",sans-serif; }
+.contact-map-heading p { margin: 0; color: #526b56; font-size: 12px; line-height: 1.6; }
+.contact-google-map { display: block; width: 100%; height: 390px; border: 0; border-radius: 14px; background: #e8f1e2; }
+.contact-map-card > .contact-map-link { margin-top: 15px; }
+.contact-wellness { padding: 65px max(24px, 7vw) 72px; background: linear-gradient(145deg,#e4f1d9 0%,#f0f7e9 55%,#e8f3df 100%); }
+.contact-wellness-heading { max-width: 680px; margin: 0 auto 30px; text-align: center; }
+.contact-wellness-heading h2 { margin: 10px 0 9px; color: #173b25; font: 800 clamp(27px,3.4vw,39px)/1.15 "Manrope",sans-serif; letter-spacing: -.04em; }
+.contact-wellness-heading h2 em { color: #578331; font-style: normal; }
+.contact-wellness-heading p { margin: 0; color: #526b56; font-size: 13px; }
+.contact-quote-grid { width: min(1120px,100%); margin: 0 auto; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 15px; }
+.contact-quote-card { min-height: 205px; padding: 23px 24px; border: 1px solid #d2e4c7; border-radius: 17px; background: rgba(255,255,255,.88); box-shadow: 0 12px 30px rgba(24,65,36,.045); }
+.contact-quote-mark { display: block; height: 33px; color: #75a64b; font: 700 48px/1 Georgia,serif; }
+.contact-quote-card p { margin: 7px 0 17px; color: #21482c; font: 700 16px/1.55 "Manrope",sans-serif; }
+.contact-quote-card small { color: #627965; font-size: 10px; line-height: 1.6; }
+.contact-bottom { background: #dceecf; }
+.contact-bottom h2 { color: #173b25; }
+.contact-bottom p { color: #49634c; }
+@media (max-width: 760px) {
+  .contact-hero { padding: 60px 22px 42px; }
+  .contact-map-card { grid-column: auto; padding: 19px 15px; }
+  .contact-map-heading h2 { font-size: 19px; }
+  .contact-google-map { height: 300px; }
+  .contact-wellness { padding: 49px 20px 54px; }
+  .contact-quote-grid { grid-template-columns: 1fr; gap: 11px; }
+  .contact-quote-card { min-height: unset; padding: 20px; }
+  .contact-quote-card p { font-size: 15px; }
+}
