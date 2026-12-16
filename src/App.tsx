@@ -494,7 +494,7 @@ function App() {
       </section>
 
       <section className="assistant-section section-pad" id="assistant">
-        <div className="assistant-decoration"><div className="assistant-orbit" /><div className="assistant-orbit orbit-two" /><div className="assistant-center"><Pill size={45} /></div><span className="deco-dot dot-a" /><span className="deco-dot dot-b" /><span className="deco-dot dot-c" /></div>
+        <Reveal className="assistant-decoration"><div className="assistant-orbit"><div className="assistant-orbit" /><div className="assistant-orbit orbit-two" /><div className="assistant-center"><Pill size={45} /></div><span className="deco-dot dot-a" /><span className="deco-dot dot-b" /><span className="deco-dot dot-c" /></Reveal>
         <Reveal className="assistant-copy"><span className="eyebrow eyebrow-light">ASK. LEARN. FEEL INFORMED.</span><h2>Medicine questions deserve <em>thoughtful answers.</em></h2><p>Ask our AI pharmacy information assistant about how medicines work, medicine safety, common side effects and what to discuss with a pharmacist.</p><ul className="assistant-points"><li><CheckCircle2 size={17} /> Clear explanations, without unnecessary jargon</li><li><CheckCircle2 size={17} /> General information about medicine use and safety</li><li><CheckCircle2 size={17} /> Knows when to direct you to a human professional</li></ul><button className="button button-gold" onClick={() => setAssistantOpen(true)}>Ask the pharmacy assistant <ArrowUpRight size={17} /></button><small className="assistant-small">AI-generated information is not a diagnosis or prescription.</small></Reveal>
       </section>
 
@@ -503,7 +503,7 @@ function App() {
         {visibleNews.length ? <>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={safeNewsPage} className="news-grid" initial={reducedMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={reducedMotion ? undefined : { opacity: 0, y: -10 }} transition={{ duration: reducedMotion ? 0 : 0.28, ease: "easeOut" }}>
-              {visibleNews.map((post,index) => <motion.article key={post.id} className={"news-card news-card-" + index} layout initial={reducedMotion ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.32, delay: reducedMotion ? 0 : index * 0.045 }}>
+              {visibleNews.map((post,index) => <motion.article key={post.id} className={"news-card news-card-" + index} layout initial={reducedMotion ? false : { opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.14 }} transition={{ duration: reducedMotion ? 0 : 0.65, delay: reducedMotion ? 0 : index * 0.07, ease: [0.22, 1, 0.36, 1] }}>
                 <div className="news-media">{post.mediaUrl ? <MediaPreview post={post} /> : <div className="news-placeholder"><div className="news-placeholder-mark"><Plus size={22} /></div><span>MUDAMBURI PHARMACY</span><small>Care, with clarity.</small></div>}</div>
                 <div className="news-card-body"><span className="news-kind">{post.kind === "announcement" ? "ANNOUNCEMENT" : "PHARMACY NEWS"} <span>{new Date(post.createdAt).toLocaleDateString()}</span></span><h3>{post.title}</h3><p>{post.body || "An update from the Mudamburi Pharmacy team."}</p></div>
               </motion.article>)}
@@ -520,12 +520,12 @@ function App() {
 
       <section className="hours-section section-pad" id="hours">
         <div className="hours-card">
-          <div className="hours-intro"><span className="eyebrow eyebrow-light">PLAN YOUR VISIT</span><h2>Here when you <em>need us.</em></h2><p>Our published opening schedule is kept up to date by the pharmacy administrator.</p><div className="hours-contact-hint"><Clock3 size={17} /><span>Times are shown in Zimbabwe time (CAT).</span></div></div>
-          <div className="hours-table">
+          <Reveal className="hours-intro"><span className="eyebrow eyebrow-light">PLAN YOUR VISIT</span><h2>Here when you <em>need us.</em></h2><p>Our published opening schedule is kept up to date by the pharmacy administrator.</p><div className="hours-contact-hint"><Clock3 size={17} /><span>Times are shown in Zimbabwe time (CAT).</span></div></Reveal>
+          <Reveal className="hours-table" delay={0.12}>
             <div className="hours-table-heading"><strong>Opening hours</strong><span className={hoursReady ? "hours-status-set" : "hours-status-pending"}><span />{hoursReady ? "Published schedule" : "Awaiting confirmation"}</span></div>
             {hours.map((day) => <div className="hours-row" key={day.day}><span>{day.day}</span><strong>{day.closed ? "Closed" : day.open && day.close ? day.open + " – " + day.close : "To be confirmed"}</strong></div>)}
             {!hoursReady && <p className="hours-pending-note">The pharmacy team has not published confirmed hours yet. Please message the team before visiting.</p>}
-          </div>
+          </Reveal>
         </div>
       </section>
 
