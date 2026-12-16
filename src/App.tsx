@@ -51,14 +51,20 @@ function LandingVideo() {
     return () => window.clearInterval(replay);
   }, []);
   return <video ref={videoRef} className="hero-video" autoPlay muted loop playsInline preload="metadata" poster="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1920&q=80" aria-hidden="true">
-    <source src="https://videos.pexels.com/video-files/8667849/8667849-hd_1920_1080_25fps.mp4" type="video/mp4" />
+    <source src="https://videos.pexels.com/video-files/8667456/8667456-hd_1920_1080_25fps.mp4" type="video/mp4" />
   </video>;
 }
 
 function CapsuleScene() {
+  return <Canvas camera={{ position: [0, 0, 6.8], fov: 38 }} dpr={[1, 1.6]} gl={{ alpha: true, antialias: true }} className="hero-canvas">
+    <CapsuleContents />
+  </Canvas>;
+}
+
+function CapsuleContents() {
   const geometry = useMemo(() => new THREE.CapsuleGeometry(0.36, 0.92, 8, 20), []);
   const small = useMemo(() => new THREE.SphereGeometry(0.23, 32, 32), []);
-  return <Canvas camera={{ position: [0, 0, 6.8], fov: 38 }} dpr={[1, 1.6]} gl={{ alpha: true, antialias: true }} className="hero-canvas">
+  return <>
     <ambientLight intensity={1.2} />
     <directionalLight position={[5, 5, 6]} intensity={3.2} color="#fff5df" />
     <pointLight position={[-4, -2, 1]} intensity={2.5} color="#51c795" />
@@ -81,12 +87,16 @@ function CapsuleScene() {
         </mesh>
       </group>
     </Float>
+  </>;
+}
 
+function PharmacyScene() {
+  return <Canvas camera={{ position: [0, 0, 6.5], fov: 38 }} dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }} className="assistant-canvas">
+    <PharmacyContents />
   </Canvas>;
 }
 
-
-function PharmacyScene() {
+function PharmacyContents() {
   const bottleGroup = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     if (!bottleGroup.current) return;
@@ -101,7 +111,7 @@ function PharmacyScene() {
   const cap = useMemo(() => new THREE.CylinderGeometry(0.51, 0.51, 0.25, 64), []);
   const label = useMemo(() => new THREE.CylinderGeometry(0.486, 0.486, 0.62, 64, 1, true), []);
   const blister = useMemo(() => new THREE.BoxGeometry(1.48, 0.88, 0.075), []);
-  return <Canvas camera={{ position: [0, 0, 6.5], fov: 38 }} dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }} className="assistant-canvas">
+  return <>
     <ambientLight intensity={1.45} />
     <directionalLight position={[4, 5, 6]} intensity={3.1} color="#fff5df" />
     <pointLight position={[-4, 1, 2]} intensity={2.4} color="#b8ed38" />
@@ -117,7 +127,7 @@ function PharmacyScene() {
         <mesh geometry={label} position={[0, -0.08, 0.012]}>
           <meshStandardMaterial color="#f8fbf2" roughness={0.68} />
         </mesh>
-        <mesh position={[0, -0.08, 0.49]} rotation={[0, 0, 0]}>
+        <mesh position={[0, -0.08, 0.49]}>
           <boxGeometry args={[0.12, 0.42, 0.035]} />
           <meshStandardMaterial color="#5d9639" />
         </mesh>
@@ -157,8 +167,7 @@ function PharmacyScene() {
         <meshPhysicalMaterial color="#f4f7e9" roughness={0.18} clearcoat={1} />
       </mesh>
     </Float>
-    
-  </Canvas>;
+  </>;
 }
 
 function Reveal({ children, className = "", delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
