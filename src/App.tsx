@@ -10,7 +10,7 @@ import {
   LogOut, Settings2, Trash2, UserRound, HeartPulse, Microscope, PhoneCall
 } from "lucide-react";
 import * as THREE from "three";
-import heroPharmacyImage from "./assets/mudamburi-pharmacy-care.svg";
+const heroPharmacyImage = "https://images.unsplash.com/photo-1580281657527-47f249e8f4df?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1600";
 
 type User = { id: string; name: string; age: number | null; isAdmin: boolean };
 type Post = { id: string; title: string; body: string; kind: "news" | "announcement"; mediaType: string | null; mediaUrl: string | null; createdAt: string };
@@ -470,7 +470,7 @@ function App() {
           <motion.div className="hero-art" initial={{ opacity: 0, scale: 0.88, rotate: -4 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ duration: 1, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}>
             <div className="hero-art-ring ring-one" /><div className="hero-art-ring ring-two" />
             <div className="hero-art-orbit"><span /><span /><span /></div>
-            <img className="hero-pharmacist-image" src={heroPharmacyImage} alt="A pharmacist warmly assisting a customer in front of pharmacy medicine shelves" loading="eager" fetchPriority="high" />
+            <img className="hero-pharmacist-image" src={heroPharmacyImage} alt="A pharmacist selecting medicine from a pharmacy shelf" loading="eager" fetchPriority="high" />
             <div className="floating-label label-trust"><span className="floating-icon"><BadgeCheck size={17} /></span><span><strong>Care, considered.</strong><small>Every question matters.</small></span></div>
             <div className="floating-label label-ai"><span className="floating-icon floating-gold"><SparklesIcon size={17} /></span><span><strong>Medicine guidance</strong><small>Clear, helpful answers.</small></span></div>
           </motion.div>
