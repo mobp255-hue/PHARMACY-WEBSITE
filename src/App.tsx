@@ -469,7 +469,7 @@ function App() {
           <motion.div className="hero-art" initial={{ opacity: 0, scale: 0.88, rotate: -4 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ duration: 1, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}>
             <div className="hero-art-ring ring-one" /><div className="hero-art-ring ring-two" />
             <div className="hero-art-orbit"><span /><span /><span /></div>
-            <img className="hero-pharmacist-image" src="/mudamburi-pharmacy-care.webp" alt="A pharmacist warmly assisting a customer in front of pharmacy medicine shelves" loading="eager" fetchPriority="high" />
+            <img className="hero-pharmacist-image" src="/mudamburi-pharmacy-care.svg" alt="A pharmacist warmly assisting a customer in front of pharmacy medicine shelves" loading="eager" fetchPriority="high" />
             <div className="floating-label label-trust"><span className="floating-icon"><BadgeCheck size={17} /></span><span><strong>Care, considered.</strong><small>Every question matters.</small></span></div>
             <div className="floating-label label-ai"><span className="floating-icon floating-gold"><SparklesIcon size={17} /></span><span><strong>Medicine guidance</strong><small>Clear, helpful answers.</small></span></div>
           </motion.div>
