@@ -259,15 +259,54 @@ async function handleAssistant(request: Request, env: Env): Promise<Response> {
     .map((m) => ({ role: m.role as "user" | "assistant", content: String(m.content ?? "").trim().slice(0, 2200) }))
     .filter((m) => m.content);
   if (!input.length || input[input.length - 1].role !== "user") return json({ error: "Please enter a medicine question." }, 400);
-  try {
-    const model = env.AI_MODEL || "@cf/openai/gpt-oss-120b";
+  const requestMessages = [{ role: "system" as const, content: PHARMACY_SYSTEM_PROMPT }, ...input];
+  const readText = (value: unknown): string => {
+    if (typeof value === "string") return value.trim();
+    if (!value || typeof value !== "object") return "";
+    const item = value as Record<string, unknown>;
+    for (const key of ["response", "output_text", "text", "content"]) {
+      const candidate = item[key];
+      if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+    }
+    const nested = [item.result, item.output, item.choices, item.message];
+    for (const candidate of nested) {
+      if (Array.isArray(candidate)) {
+        const combined = candidate.map(readText).filter(Boolean).join("\\n");
+        if (combined) return combined;
+      } else {
+        const found = readText(candidate);
+        if (found) return found;
+      }
+    }
+    return "";
+  };
+  const runModel = async (model: string): Promise<string> => {
     const result = await env.AI.run(model, {
-      messages: [{ role: "system", content: PHARMACY_SYSTEM_PROMPT }, ...input],
+      messages: requestMessages,
       max_tokens: 850,
       temperature: 0.2
-    }) as { response?: string; result?: string };
-    return json({ reply: result.response ?? result.result ?? "I could not prepare a response. Please try again or speak to the pharmacy team." });
-  } catch {
+    });
+    return readText(result);
+  };
+  try {
+    const primaryModel = env.AI_MODEL || "@cf/openai/gpt-oss-120b";
+    let reply = "";
+    try {
+      reply = await runModel(primaryModel);
+    } catch (primaryError) {
+      console.error("Primary pharmacy AI model failed:", primaryModel, primaryError);
+    }
+    if (!reply) {
+      try {
+        reply = await runModel("@cf/meta/llama-3.3-70b-instruct-fp8-fast");
+      } catch (fallbackError) {
+        console.error("Fallback pharmacy AI model failed:", fallbackError);
+      }
+    }
+    if (!reply) return json({ error: "The AI service did not return an answer. Please try again shortly or contact the pharmacy team." }, 503);
+    return json({ reply });
+  } catch (error) {
+    console.error("Pharmacy AI request failed:", error);
     return json({ error: "The assistant is temporarily unavailable. Please contact the pharmacy team instead." }, 503);
   }
 }
