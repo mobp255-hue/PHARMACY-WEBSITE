@@ -494,7 +494,7 @@ function App() {
       </section>
 
       <section className="assistant-section section-pad" id="assistant">
-        <div className="assistant-decoration"><img className="assistant-care-image" src="https://images.pexels.com/photos/8657374/pexels-photo-8657374.jpeg?auto=compress&cs=tinysrgb&w=1400" alt="A pharmacist thoughtfully discussing medicine options with an older customer at a pharmacy counter" loading="lazy" /></div>
+        <div className="assistant-decoration"><div className="assistant-orbit" /><div className="assistant-orbit orbit-two" /><div className="assistant-center"><Pill size={45} /></div><span className="deco-dot dot-a" /><span className="deco-dot dot-b" /><span className="deco-dot dot-c" /></div>
         <Reveal className="assistant-copy"><span className="eyebrow eyebrow-light">ASK. LEARN. FEEL INFORMED.</span><h2>Medicine questions deserve <em>thoughtful answers.</em></h2><p>Ask our AI pharmacy information assistant about how medicines work, medicine safety, common side effects and what to discuss with a pharmacist.</p><ul className="assistant-points"><li><CheckCircle2 size={17} /> Clear explanations, without unnecessary jargon</li><li><CheckCircle2 size={17} /> General information about medicine use and safety</li><li><CheckCircle2 size={17} /> Knows when to direct you to a human professional</li></ul><button className="button button-gold" onClick={() => setAssistantOpen(true)}>Ask the pharmacy assistant <ArrowUpRight size={17} /></button><small className="assistant-small">AI-generated information is not a diagnosis or prescription.</small></Reveal>
       </section>
 
