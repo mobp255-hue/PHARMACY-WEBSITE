@@ -299,3 +299,22 @@ body, .site-shell { color: #193522; background: #f6faef; }
   .assistant-canvas { height: 100% !important; }
   .scene-caption { font-size: 7px; bottom: 0; }
 }
+
+
+/* Refined mortar-and-pestle pharmacy identity */
+.brand-symbol {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  transform: none;
+  color: #153d27;
+  background: linear-gradient(145deg, #e2ffad 0%, #b8ed38 78%);
+  box-shadow: 0 6px 16px rgba(139,190,40,.2);
+}
+.brand-symbol svg { width: 32px; height: 32px; display: block; }
+.brand-symbol > span { display: none; }
+.brand-light .brand-symbol { color: #153d27; background: #c9f56b; }
+@media (max-width: 760px) {
+  .brand-symbol { width: 38px; height: 38px; border-radius: 12px; }
+  .brand-symbol svg { width: 28px; height: 28px; }
+}
