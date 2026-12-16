@@ -167,3 +167,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+.news-pagination { max-width: 1200px; margin: 30px auto 0; display: flex; align-items: center; justify-content: center; gap: 9px; flex-wrap: wrap; }
+.pagination-pages { display: flex; align-items: center; gap: 6px; }
+.pagination-button, .pagination-page { min-width: 39px; height: 39px; padding: 0 13px; border: 1px solid #dce5da; border-radius: 999px; background: #fffefa; color: #526b59; font-size: 10px; font-weight: 700; transition: background .2s, color .2s, border-color .2s, transform .2s; }
+.pagination-page { min-width: 39px; padding: 0; }
+.pagination-button:hover:not(:disabled), .pagination-page:hover { border-color: #8da88f; background: #edf3eb; transform: translateY(-1px); }
+.pagination-page.active { border-color: var(--forest); background: var(--forest); color: #fff; }
+.pagination-button:disabled { opacity: .4; cursor: not-allowed; }
+.pagination-status { flex-basis: 100%; color: #87948a; text-align: center; font-size: 9px; }
+@media (max-width: 760px) { .news-pagination { gap: 6px; margin-top: 23px; }.pagination-button { min-width: 72px; padding: 0 10px; }.pagination-page { min-width: 35px; height: 35px; } }
