@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+<title id="title">Pharmacist helping a customer at Mudamburi Pharmacy</title>
+<desc id="desc">Illustrated pharmacist in a white coat handing medicine to a customer in a welcoming green pharmacy.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#e8f4ec"/><stop offset="1" stop-color="#b9d9c7"/></linearGradient>
+ <linearGradient id="coat" x2="0.8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dce8e2"/></linearGradient>
+ <linearGradient id="green" x2="1" y2="1"><stop stop-color="#0d4938"/><stop offset="1" stop-color="#062c23"/></linearGradient>
+ <filter id="shadow"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1200" height="760" fill="url(#bg)"/>
+<rect x="0" y="0" width="1200" height="760" fill="#0c3c2e" opacity=".08"/>
+<g opacity=".95">
+ <rect x="34" y="65" width="430" height="600" rx="18" fill="#f7fbf8"/>
+ <rect x="56" y="92" width="386" height="8" fill="#9bbfa9"/>
+ <rect x="56" y="280" width="386" height="8" fill="#9bbfa9"/>
+ <rect x="56" y="468" width="386" height="8" fill="#9bbfa9"/>
+ <g fill="#fff" stroke="#b7cfc0" stroke-width="3">
+  <rect x="78" y="126" width="54" height="125" rx="8"/><rect x="145" y="146" width="62" height="105" rx="8"/><rect x="221" y="118" width="48" height="133" rx="8"/><rect x="286" y="140" width="63" height="111" rx="8"/><rect x="363" y="126" width="52" height="125" rx="8"/>
+  <rect x="78" y="315" width="64" height="125" rx="8"/><rect x="157" y="330" width="49" height="110" rx="8"/><rect x="222" y="308" width="67" height="132" rx="8"/><rect x="305" y="325" width="48" height="115" rx="8"/><rect x="367" y="315" width="48" height="125" rx="8"/>
+  <rect x="78" y="505" width="52" height="125" rx="8"/><rect x="145" y="520" width="67" height="110" rx="8"/><rect x="229" y="498" width="52" height="132" rx="8"/><rect x="296" y="515" width="61" height="115" rx="8"/><rect x="372" y="505" width="43" height="125" rx="8"/>
+ </g>
+ <g fill="#1a9870"><path d="M84 160h42v10H84zM151 178h50v9h-50zM228 155h35v10h-35zM294 173h47v9h-47zM371 161h35v9h-35zM84 350h52v10H84zM164 365h35v9h-35zM230 344h51v10h-51zM311 360h35v9h-35zM373 350h34v10h-34z"/></g>
+</g>
+<rect x="485" y="55" width="670" height="620" rx="36" fill="#d2e7da"/>
+<rect x="510" y="80" width="620" height="570" rx="30" fill="#f5faf6"/>
+<g transform="translate(790 92)">
+ <rect x="0" y="0" width="290" height="178" rx="20" fill="#fff" stroke="#d8e7dd" stroke-width="4"/>
+ <rect x="108" y="22" width="74" height="74" rx="20" fill="url(#green)"/>
+ <path d="M145 38v42M124 59h42" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+ <circle cx="185" cy="28" r="13" fill="#c7ef35"/>
+ <text x="145" y="132" text-anchor="middle" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#0b3b2d">MUDAMBURI</text>
+ <text x="145" y="155" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" letter-spacing="3" fill="#477463">PHARMACY &amp; WELLNESS</text>
+</g>
+<ellipse cx="790" cy="700" rx="365" ry="35" fill="#315b49" opacity=".2" filter="url(#shadow)"/>
+<!-- pharmacist -->
+<g>
+ <path d="M570 345c-15-115 53-214 157-214 98 0 157 87 145 205l-18 120H588z" fill="#171d1a"/>
+ <path d="M615 226c0-83 51-134 116-134 73 0 121 55 121 137v81H615z" fill="#171d1a"/>
+ <g fill="none" stroke="#242a27" stroke-width="13" stroke-linecap="round"><path d="M631 164c-23 83-10 148-48 202M666 112c-18 86-8 150-38 222M724 96c-3 86 5 150-13 229M790 112c24 75 8 146 34 208"/></g>
+ <ellipse cx="735" cy="265" rx="104" ry="125" fill="#8c4d32"/>
+ <path d="M633 245c8-100 58-150 130-145 60 4 97 48 99 111-32-14-56-41-66-69-42 39-97 61-163 63z" fill="#171d1a"/>
+ <path d="M651 251q40-30 76 0M752 251q40-30 76 0" stroke="#1c2420" stroke-width="9" fill="none" stroke-linecap="round"/>
+ <circle cx="692" cy="260" r="7" fill="#1c2420"/><circle cx="788" cy="260" r="7" fill="#1c2420"/>
+ <path d="M722 310q24 20 49-2" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round"/>
+ <path d="M702 382l-35 55 70 83 80-86-41-54z" fill="#07513d"/>
+ <path d="M610 405q-65 22-88 120l-34 165h498l-39-168q-21-92-96-117l-57-25-67 73-62-72z" fill="url(#coat)" stroke="#c9d9d0" stroke-width="5"/>
+ <path d="M701 397l44 70 42-70-29-22h-32z" fill="#0d4b39"/>
+ <path d="M696 474l-19 216M813 474l28 216" stroke="#d2ded7" stroke-width="5"/>
+ <path d="M546 526q-40 72 18 111l156-55-23-60q-80 15-151 4" fill="#8c4d32"/>
+ <path d="M725 576q60 20 117 4" stroke="#8c4d32" stroke-width="33" stroke-linecap="round"/>
+ <path d="M758 564l75-8 38 36-85 21z" fill="#fff" stroke="#c7d9cf" stroke-width="4"/>
+ <rect x="794" y="576" width="58" height="21" rx="5" fill="#d5e9df"/><path d="M800 583h44" stroke="#16956d" stroke-width="5"/>
+</g>
+<!-- customer -->
+<g>
+ <path d="M1000 315q-8-170 102-190 100 22 98 194l-5 260h-190z" fill="#171d1a"/>
+ <ellipse cx="1050" cy="315" rx="90" ry="115" fill="#8c4d32"/>
+ <path d="M960 294q-12-160 118-175 116 12 125 171-65-20-112-83-49 59-131 87" fill="#171d1a"/>
+ <circle cx="1128" cy="356" r="19" fill="none" stroke="#d6ae48" stroke-width="8"/>
+ <path d="M980 430q-68 36-84 143l-18 117h322l-8-151q-7-95-87-111z" fill="#202b29"/>
+ <path d="M948 568q-30 23-58 32l-99-20q-28-7-26 16 3 20 34 30l128 36q37 10 59-17l34-43z" fill="#8c4d32"/>
+</g>
+<path d="M0 704h1200v56H0z" fill="#07372b"/>
+<path d="M0 704h1200" stroke="#b8e839" stroke-width="5" opacity=".7"/>
+</svg>
