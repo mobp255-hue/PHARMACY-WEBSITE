@@ -7,7 +7,7 @@ import {
   CalendarClock, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Headphones,
   Leaf, LockKeyhole, LogIn, Menu, MessageCircle, Pill, Plus, Send, ShieldCheck,
   Sparkles as SparklesIcon, Stethoscope, Video, X, Upload, Image as ImageIcon,
-  LogOut, Settings2, Trash2, UserRound, HeartPulse, Microscope, PhoneCall
+  LogOut, Settings2, Trash2, UserRound, HeartPulse, Microscope, PhoneCall, MapPin, Mail, Phone
 } from "lucide-react";
 import * as THREE from "three";
 const heroPharmacyImage = "https://images.unsplash.com/photo-1580281657527-47f249e8f4df?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1600";
@@ -499,6 +499,46 @@ function MediaPreview({ post }: { post: Post }) {
   return null;
 }
 
+
+function ContactPage() {
+  const contacts = [
+    { label: "Main telephone", value: "039 238 0575", href: "tel:+263392380575", icon: <Phone size={19} /> },
+    { label: "WhatsApp", value: "0779 517 062", href: "https://wa.me/263779517062", icon: <MessageCircle size={19} /> },
+    { label: "WhatsApp", value: "0773 231 962", href: "https://wa.me/263773231962", icon: <MessageCircle size={19} /> },
+    { label: "WhatsApp", value: "0715 451 973", href: "https://wa.me/263715451973", icon: <MessageCircle size={19} /> },
+  ];
+  return <main className="contact-page">
+    <section className="contact-hero">
+      <span className="eyebrow">WE’RE HERE TO HELP</span>
+      <h1>Contact <em>Mudamburi Pharmacy.</em></h1>
+      <p>Need directions, have a question, or want to speak with our team? Reach us using the details below.</p>
+    </section>
+    <section className="contact-content">
+      <div className="contact-details-card">
+        <div className="contact-card-heading"><span className="contact-icon"><MapPin size={21} /></span><div><span className="eyebrow">VISIT US</span><h2>Our location</h2></div></div>
+        <address>11129 Mudamburi Street<br />Chivi G.P<br />Chivi, Zimbabwe</address>
+        <a className="contact-map-link" href="https://www.google.com/maps/search/?api=1&query=11129+Mudamburi+Street+Chivi+Zimbabwe" target="_blank" rel="noreferrer">Get directions <ArrowUpRight size={16} /></a>
+      </div>
+      <div className="contact-details-card">
+        <div className="contact-card-heading"><span className="contact-icon"><Phone size={21} /></span><div><span className="eyebrow">CALL OR MESSAGE</span><h2>Phone & WhatsApp</h2></div></div>
+        <div className="contact-method-list">
+          {contacts.map((item, index) => <a className="contact-method" href={item.href} key={item.value}>
+            <span className="contact-method-icon">{item.icon}</span><span><small>{item.label}</small><strong>{item.value}</strong></span><ArrowUpRight className="contact-method-arrow" size={16} />
+          </a>)}
+        </div>
+      </div>
+      <div className="contact-details-card contact-email-card">
+        <div className="contact-card-heading"><span className="contact-icon"><Mail size={21} /></span><div><span className="eyebrow">EMAIL US</span><h2>Email address</h2></div></div>
+        <a className="contact-email-link" href="mailto:mudamburipharm23@gmail.com">mudamburipharm23@gmail.com <ArrowUpRight size={16} /></a>
+      </div>
+    </section>
+    <section className="contact-bottom">
+      <h2>We look forward to hearing from you.</h2>
+      <p>For medicine advice, please speak directly with a qualified pharmacist.</p>
+    </section>
+  </main>;
+}
+
 function App() {
   const [user, setUser] = useState<User | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -549,6 +589,7 @@ function App() {
   const visibleNews = allNews.slice((safeNewsPage - 1) * newsPageSize, safeNewsPage * newsPageSize);
   useEffect(() => { if (newsPage > newsPageCount) setNewsPage(newsPageCount); }, [newsPage, newsPageCount]);
   const hoursReady = hours.every((day) => day.closed || (day.open && day.close));
+  const isContactPage = window.location.pathname.replace(/\\/+$/, "") === "/contact";
 
   return <div className="site-shell" id="top">
     <div className="announcement-strip"><span className="strip-dot" />Thoughtful care. Clear answers. A healthier everyday.</div>
@@ -559,6 +600,7 @@ function App() {
         <a href="#assistant" onClick={() => setMobileMenu(false)}>Medicine guide</a>
         <a href="#updates" onClick={() => setMobileMenu(false)}>Updates</a>
         <a href="#hours" onClick={() => setMobileMenu(false)}>Opening hours</a>
+        <a href="/contact" onClick={() => setMobileMenu(false)} aria-current={isContactPage ? "page" : undefined}>Contact us</a>
       </nav>
       <div className="header-actions">
         {user ? <div className="signed-in"><span className="user-avatar">{user.name.slice(0,1).toUpperCase()}</span><span className="signed-name">{user.name}</span>{user.isAdmin && <button className="button button-admin" onClick={() => setAdminOpen(true)}><Settings2 size={15} /> Admin</button>}<button className="icon-button header-logout" title="Sign out" onClick={logout}><LogOut size={17} /></button></div>
@@ -568,7 +610,7 @@ function App() {
       <button className="mobile-menu-button" onClick={() => setMobileMenu((v) => !v)} aria-label="Toggle navigation">{mobileMenu ? <X /> : <Menu />}</button>
     </header>
 
-    <main>
+    {isContactPage ? <ContactPage /> : <main>
       <section className="hero-section">
         <LandingVideo />
         <div className="hero-video-overlay" />
@@ -645,9 +687,9 @@ function App() {
       <section className="closing-section section-pad">
         <Reveal className="closing-inner"><span className="closing-mark"><HeartPulse size={24} /></span><span className="eyebrow">WE ARE HERE TO HELP</span><h2>A better care experience starts with <em>a conversation.</em></h2><p>Have a question about a medicine or need to speak with the pharmacy team? Start here.</p><div className="closing-actions"><button className="button button-primary" onClick={openChat}>Chat with the pharmacy <MessageCircle size={16} /></button><button className="button button-outline" onClick={() => setAssistantOpen(true)}>Ask the AI assistant <SparklesIcon size={16} /></button></div></Reveal>
       </section>
-    </main>
+    </main>}
 
-    <footer className="site-footer"><div className="footer-main"><Brand light /><p>Thoughtful pharmacy care, clear medicine information and a simpler way to connect.</p><div className="footer-quick"><a href="#care">Our care</a><a href="#assistant">Medicine guide</a><a href="#updates">Updates</a><a href="#hours">Opening hours</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Mudamburi Pharmacy. All rights reserved.</span><span className="footer-disclaimer">AI information is educational and does not replace professional care.</span><a href="/?adminSetup=1" className="staff-link">Staff access</a></div></footer>
+    <footer className="site-footer"><div className="footer-main"><Brand light /><p>Thoughtful pharmacy care, clear medicine information and a simpler way to connect.</p><div className="footer-quick"><a href="#care">Our care</a><a href="#assistant">Medicine guide</a><a href="#updates">Updates</a><a href="#hours">Opening hours</a><a href="/contact">Contact us</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Mudamburi Pharmacy. All rights reserved.</span><span className="footer-disclaimer">AI information is educational and does not replace professional care.</span><a href="/?adminSetup=1" className="staff-link">Staff access</a></div></footer>
 
     <div className="floating-actions"><button className="float-assistant" onClick={() => setAssistantOpen(true)} aria-label="Open AI pharmacy assistant"><SparklesIcon size={20} /></button><button className="float-chat" onClick={openChat} aria-label="Open pharmacy live chat"><MessageCircle size={21} /><span>Chat</span></button></div>
 
