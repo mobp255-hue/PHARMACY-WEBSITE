@@ -65,33 +65,15 @@ function LandingVideo() {
 }
 
 function AssistantVideo() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    const sources = [
-      "https://videos.pexels.com/video-files/8657656/8657656-hd_1920_1080_25fps.mp4",
-      "https://videos.pexels.com/video-files/8667842/8667842-hd_1920_1080_25fps.mp4",
-      "https://videos.pexels.com/video-files/8657620/8657620-hd_1920_1080_25fps.mp4",
-    ];
-    let sourceIndex = 0;
-    const playWhenReady = () => { void video.play().catch(() => undefined); };
-    const tryNextSource = () => {
-      if (sourceIndex >= sources.length) return;
-      video.src = sources[sourceIndex++];
-      video.load();
-    };
-    video.addEventListener("canplay", playWhenReady);
-    video.addEventListener("error", tryNextSource);
-    tryNextSource();
-    return () => {
-      video.removeEventListener("canplay", playWhenReady);
-      video.removeEventListener("error", tryNextSource);
-    };
-  }, []);
-  return <video ref={videoRef} className="assistant-video" autoPlay muted loop playsInline preload="metadata"
-    poster="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1600&q=85"
-    aria-label="Pharmacy care and medicine video" />;
+  return <iframe
+    className="assistant-video"
+    src="https://www.youtube-nocookie.com/embed/jVwMWAecQZ8?autoplay=1&mute=1&loop=1&playlist=jVwMWAecQZ8&controls=1&rel=0&modestbranding=1&playsinline=1"
+    title="How medicines are produced in a pharmaceutical megafactory"
+    loading="lazy"
+    referrerPolicy="strict-origin-when-cross-origin"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    allowFullScreen
+  />;
 }
 
 function Reveal({ children, className = "", delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
@@ -592,7 +574,7 @@ function App() {
       </section>
 
       <section className="assistant-section section-pad" id="assistant">
-        <Reveal className="assistant-decoration"><div className="assistant-scene-glow" /><AssistantVideo /><span className="scene-caption">CARE • SCIENCE • WELLNESS</span></Reveal>
+        <Reveal className="assistant-decoration"><div className="assistant-scene-glow" /><AssistantVideo /><span className="scene-caption">MEDICINE • SCIENCE • PRODUCTION</span></Reveal>
         <Reveal className="assistant-copy"><span className="eyebrow eyebrow-light">ASK. LEARN. FEEL INFORMED.</span><h2>Medicine questions deserve <em>thoughtful answers.</em></h2><p>Ask our AI pharmacy information assistant about how medicines work, medicine safety, common side effects and what to discuss with a pharmacist.</p><ul className="assistant-points"><li><CheckCircle2 size={17} /> Clear explanations, without unnecessary jargon</li><li><CheckCircle2 size={17} /> General information about medicine use and safety</li><li><CheckCircle2 size={17} /> Knows when to direct you to a human professional</li></ul><button className="button button-gold" onClick={() => setAssistantOpen(true)}>Ask the pharmacy assistant <ArrowUpRight size={17} /></button><small className="assistant-small">AI-generated information is not a diagnosis or prescription.</small></Reveal>
       </section>
 
