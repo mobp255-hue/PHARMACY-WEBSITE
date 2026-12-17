@@ -93,7 +93,7 @@ function AuthModal({ onClose }: { onClose: () => void }) {
       <h2>Care that remembers <em>you.</em></h2>
       <p className="muted">Sign in to continue a personal conversation with the pharmacy team. We ask for your name and age only.</p>
       <a className="google-button" href="/api/auth/google"><GoogleMark /> Continue with Google <ArrowUpRight size={17} /></a>
-      <p className="micro-copy">Google sign-in uses your basic profile name. We do not request your Google email address.</p>
+      <p className="micro-copy">Google sign-in securely verifies your account. Your email is used to identify the pharmacy administrator.</p>
       <div className="secure-note"><ShieldCheck size={15} /> Private account · Secure sign-in</div>
     </motion.div>
   </div>;
@@ -365,26 +365,6 @@ function AdminPanel({ user, posts, hours, onClose, onRefresh }: {
   </div>;
 }
 
-function AdminSetupModal({ onClose, onComplete }: { onClose: () => void; onComplete: (user: User) => void }) {
-  const [token, setToken] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function submit(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError("");
-    try { await api("/api/admin/bootstrap", { method: "POST", body: JSON.stringify({ setupToken: token.trim() }) }); const data = await api<{ user: User }>("/api/me"); if (data.user) onComplete(data.user); onClose(); }
-    catch (e) { setError(e instanceof Error ? e.message : "Administrator setup failed."); }
-    finally { setBusy(false); }
-  }
-  return <div className="modal-backdrop"><form className="modal-card profile-card" onSubmit={submit}>
-    <div className="auth-emblem"><ShieldCheck size={24} /></div><p className="eyebrow">ONE-TIME OWNER SETUP</p><h2>Claim the <em>admin seat.</em></h2>
-    <p className="muted">Sign in with the Google account that should own the pharmacy website, then enter the one-time Cloudflare setup token. The database permits only one administrator.</p>
-    <label className="field-label">One-time setup token<input type="password" value={token} onChange={(e) => setToken(e.target.value)} required autoComplete="off" autoCapitalize="off" spellCheck={false} /></label>
-    {error && <p className="form-error">{error}</p>}
-    <button className="button button-primary full-button" disabled={busy}>{busy ? "Verifying…" : "Claim administrator access"} <ArrowRight size={17} /></button>
-    <button type="button" className="text-button" onClick={onClose}>Cancel</button>
-  </form></div>;
-}
-
 function MediaPreview({ post }: { post: Post }) {
   if (!post.mediaUrl || !post.mediaType) return null;
   if (post.mediaType.startsWith("image/")) return <img className="post-media" src={post.mediaUrl} alt={post.title} loading="lazy" />;
@@ -473,7 +453,6 @@ function App() {
   const [chatOpen, setChatOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [setupOpen, setSetupOpen] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [notice, setNotice] = useState("");
   const [newsPage, setNewsPage] = useState(1);
@@ -491,7 +470,6 @@ function App() {
   }
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("adminSetup") === "1") setSetupOpen(true);
     if (params.get("signedIn") === "1") setNotice("You’re signed in. Complete your profile to start a private chat.");
     Promise.all([refreshContent().catch(() => undefined), refreshUser().catch(() => null)]).finally(() => setLoading(false));
   }, []);
@@ -614,7 +592,7 @@ function App() {
       </section>
     </main>}
 
-    <footer className="site-footer"><div className="footer-main"><Brand light /><p>Thoughtful pharmacy care, clear medicine information and a simpler way to connect.</p><div className="footer-quick"><a href={sectionHref("care")}>Our care</a><a href={sectionHref("assistant")}>Medicine guide</a><a href={sectionHref("updates")}>Updates</a><a href={sectionHref("hours")}>Opening hours</a><a href="/contact">Contact us</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Mudamburi Pharmacy. All rights reserved.</span><span className="footer-disclaimer">AI information is educational and does not replace professional care.</span><a href="/?adminSetup=1" className="staff-link">Staff access</a></div></footer>
+    <footer className="site-footer"><div className="footer-main"><Brand light /><p>Thoughtful pharmacy care, clear medicine information and a simpler way to connect.</p><div className="footer-quick"><a href={sectionHref("care")}>Our care</a><a href={sectionHref("assistant")}>Medicine guide</a><a href={sectionHref("updates")}>Updates</a><a href={sectionHref("hours")}>Opening hours</a><a href="/contact">Contact us</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Mudamburi Pharmacy. All rights reserved.</span><span className="footer-disclaimer">AI information is educational and does not replace professional care.</span></div></footer>
 
     <div className="floating-actions"><button className="float-assistant" onClick={() => setAssistantOpen(true)} aria-label="Open AI pharmacy assistant"><SparklesIcon size={20} /></button><button className="float-chat" onClick={openChat} aria-label="Open pharmacy live chat"><MessageCircle size={21} /><span>Chat</span></button></div>
 
@@ -623,7 +601,6 @@ function App() {
     <AnimatePresence>{chatOpen && <><div className="panel-scrim" onClick={() => setChatOpen(false)} /><LiveChatPanel user={user} onClose={() => setChatOpen(false)} /></>}</AnimatePresence>
     <AnimatePresence>{profileOpen && user && user.age === null && <ProfileModal user={user} onSaved={setUser} onClose={() => setProfileOpen(false)} />}</AnimatePresence>
     <AnimatePresence>{adminOpen && user?.isAdmin && <AdminPanel user={user} posts={posts} hours={hours} onClose={() => setAdminOpen(false)} onRefresh={refreshContent} />}</AnimatePresence>
-    <AnimatePresence>{setupOpen && <AdminSetupModal onClose={() => { setSetupOpen(false); history.replaceState({}, "", "/"); }} onComplete={setUser} />}</AnimatePresence>
     {notice && <motion.div className="toast-notice" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}><CheckCircle2 size={17} />{notice}<button onClick={() => setNotice("")}><X size={15} /></button></motion.div>}
     {loading && <div className="page-loader"><div className="loader-mark"><Plus /></div><span>Preparing a little more care…</span></div>}
   </div>;

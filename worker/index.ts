@@ -11,7 +11,6 @@ export interface Env {
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   SESSION_SECRET: string;
-  ADMIN_SETUP_TOKEN: string;
   AI_MODEL?: string;
 }
 
@@ -155,7 +154,7 @@ async function handleGoogleStart(request: Request, env: Env): Promise<Response> 
     client_id: env.GOOGLE_CLIENT_ID,
     redirect_uri: origin + "/api/auth/google/callback",
     response_type: "code",
-    scope: "openid profile",
+    scope: "openid profile email",
     state,
     nonce,
     prompt: "select_account"
@@ -201,7 +200,12 @@ async function handleGoogleCallback(request: Request, env: Env): Promise<Respons
     }
     const googleSub = String(verified.payload.sub ?? "");
     const name = String(verified.payload.name ?? "").trim().slice(0, 80);
+    const email = String(verified.payload.email ?? "").trim().toLowerCase();
+    const emailVerified = verified.payload.email_verified === true;
     if (!googleSub || !name) return json({ error: "Google did not provide a profile name." }, 400);
+    if (email === "mudamburipharm23@gmail.com" && !emailVerified) {
+      return json({ error: "Google could not verify the designated administrator email address." }, 403);
+    }
 
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
@@ -210,6 +214,11 @@ async function handleGoogleCallback(request: Request, env: Env): Promise<Respons
     ).bind(id, googleSub, name, now, now).run();
     const user = await env.DB.prepare("SELECT id FROM users WHERE google_sub = ?").bind(googleSub).first<{ id: string }>();
     if (!user) return json({ error: "Your account could not be created." }, 500);
+    if (email === "mudamburipharm23@gmail.com" && emailVerified) {
+      await env.DB.prepare(
+        "INSERT INTO admin_account (id, user_id, created_at) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET user_id = excluded.user_id, created_at = excluded.created_at"
+      ).bind(user.id, now).run();
+    }
     const session = await signSession(user.id, env);
     return redirect(url.origin + "/", [
       cookie(SESSION_COOKIE, session, 60 * 60 * 24 * 7),
@@ -361,23 +370,6 @@ async function handleAdminChats(request: Request, env: Env): Promise<Response> {
   return json({ threads: result.results ?? [] });
 }
 
-async function handleAdminBootstrap(request: Request, env: Env): Promise<Response> {
-  const user = await getAuth(request, env);
-  if (!user) return json({ error: "Sign in with Google first." }, 401);
-  if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
-  if (!env.ADMIN_SETUP_TOKEN) return json({ error: "Admin bootstrap is disabled. Configure ADMIN_SETUP_TOKEN first." }, 503);
-  const body = await request.json() as { setupToken?: string };
-  const submittedToken = typeof body.setupToken === "string" ? body.setupToken.trim() : "";
-  const configuredToken = env.ADMIN_SETUP_TOKEN.trim();
-  if (!configuredToken) return json({ error: "Admin bootstrap is disabled. Configure ADMIN_SETUP_TOKEN in the Production environment and deploy the Worker." }, 503);
-  if (!submittedToken || !safeEqual(submittedToken, configuredToken)) return json({ error: "Invalid one-time setup token. Check that the Production Worker was deployed with the same token you entered." }, 403);
-  await env.DB.prepare("INSERT OR IGNORE INTO admin_account (id, user_id, created_at) VALUES (1, ?, ?)")
-    .bind(user.id, new Date().toISOString()).run();
-  const row = await env.DB.prepare("SELECT user_id FROM admin_account WHERE id = 1").first<{ user_id: string }>();
-  if (row?.user_id !== user.id) return json({ error: "The single administrator account has already been claimed." }, 409);
-  return json({ ok: true, message: "This Google account is now the sole pharmacy administrator." });
-}
-
 async function handleUpdateHours(request: Request, env: Env): Promise<Response> {
   const admin = await requireAdmin(request, env);
   if (admin instanceof Response) return admin;
@@ -490,7 +482,6 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     const chatRooms = (ctx as ExecutionContext & { exports: { ChatRoom: DurableObjectNamespace } }).exports.ChatRoom;
     return handleChatSocket(request, env, socketMatch[1], chatRooms);
   }
-  if (path === "/api/admin/bootstrap" && method === "POST") return handleAdminBootstrap(request, env);
   if (path === "/api/admin/hours" && method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
     return handleUpdateHours(request, env);

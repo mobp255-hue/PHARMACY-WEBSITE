@@ -23,7 +23,6 @@ export default defineConfig({
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       SESSION_SECRET: bindings.secret(),
-      ADMIN_SETUP_TOKEN: bindings.secret(),
     },
     exports: {
       ChatRoom: exports.durableObject({ storage: "sqlite" }),
