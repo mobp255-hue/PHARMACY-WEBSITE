@@ -5,10 +5,7 @@ export default defineConfig({
   worker: {
     name: "mudamburi-pharmacy",
     entrypoint,
-    routes: [
-      { pattern: "mudamburipharmacy.co.zw", custom_domain: true },
-      { pattern: "www.mudamburipharmacy.co.zw", custom_domain: true },
-    ],
+    domains: ["mudamburipharmacy.co.zw", "www.mudamburipharmacy.co.zw"],
     compatibilityDate: "2026-12-15",
     compatibilityFlags: ["nodejs_compat"],
     assets: {
