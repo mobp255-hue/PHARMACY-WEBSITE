@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Float } from "@react-three/drei";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import {
   ArrowDown, ArrowRight, ArrowUpRight, AudioLines, BadgeCheck, Bell, BookOpen,
@@ -9,7 +7,6 @@ import {
   Sparkles as SparklesIcon, Stethoscope, Video, X, Upload, Image as ImageIcon,
   LogOut, Settings2, Trash2, UserRound, HeartPulse, Microscope, PhoneCall, MapPin, Mail, Phone
 } from "lucide-react";
-import * as THREE from "three";
 const heroPharmacyImage = "https://images.unsplash.com/photo-1580281657527-47f249e8f4df?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1600";
 
 type User = { id: string; name: string; age: number | null; isAdmin: boolean };
@@ -67,7 +64,7 @@ function LandingVideo() {
   return <video ref={videoRef} className="hero-video" autoPlay muted loop playsInline preload="auto" poster="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1920&q=80" aria-hidden="true" />;
 }
 
-function ContactHeroVideo() {
+function AssistantVideo() {
   const videoRef = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const video = videoRef.current;
@@ -92,124 +89,9 @@ function ContactHeroVideo() {
       video.removeEventListener("error", tryNextSource);
     };
   }, []);
-  return <video ref={videoRef} className="contact-hero-video" autoPlay muted loop playsInline preload="metadata"
-    poster="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1920&q=85"
-    aria-label="Pharmacy care video" />;
-}
-
-function CapsuleScene() {
-  return <Canvas camera={{ position: [0, 0, 6.8], fov: 38 }} dpr={[1, 1.6]} gl={{ alpha: true, antialias: true }} className="hero-canvas">
-    <CapsuleContents />
-  </Canvas>;
-}
-
-function CapsuleContents() {
-  const geometry = useMemo(() => new THREE.CapsuleGeometry(0.36, 0.92, 8, 20), []);
-  const small = useMemo(() => new THREE.SphereGeometry(0.23, 32, 32), []);
-  return <>
-    <ambientLight intensity={1.2} />
-    <directionalLight position={[5, 5, 6]} intensity={3.2} color="#fff5df" />
-    <pointLight position={[-4, -2, 1]} intensity={2.5} color="#51c795" />
-    <Float speed={1.3} rotationIntensity={0.42} floatIntensity={0.72}>
-      <group rotation={[0.16, -0.35, -0.38]}>
-        <mesh geometry={geometry} rotation={[0, 0, 0.8]} position={[0.1, 0.1, 0]}>
-          <meshPhysicalMaterial color="#d8f2e4" roughness={0.22} metalness={0.05} clearcoat={0.8} />
-        </mesh>
-        <mesh geometry={geometry} rotation={[0, 0, -0.82]} position={[1.18, -0.48, -0.45]} scale={0.72}>
-          <meshPhysicalMaterial color="#b8dfc7" roughness={0.2} metalness={0.08} clearcoat={0.9} />
-        </mesh>
-        <mesh geometry={geometry} rotation={[0.2, 0.5, 0.82]} position={[-1.12, 0.96, -0.65]} scale={0.52}>
-          <meshPhysicalMaterial color="#d3b66d" roughness={0.24} metalness={0.48} clearcoat={0.7} />
-        </mesh>
-        <mesh geometry={small} position={[-1.48, -0.92, -0.2]} scale={0.3}>
-          <meshStandardMaterial color="#89c6a6" metalness={0.2} roughness={0.3} />
-        </mesh>
-        <mesh geometry={small} position={[1.5, 0.95, 0.15]} scale={0.16}>
-          <meshStandardMaterial color="#e0c57c" metalness={0.5} roughness={0.24} />
-        </mesh>
-      </group>
-    </Float>
-  </>;
-}
-
-function PharmacyScene() {
-  return <Canvas camera={{ position: [0, 0, 6.5], fov: 38 }} dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }} className="assistant-canvas">
-    <PharmacyContents />
-  </Canvas>;
-}
-
-function PharmacyContents() {
-  const bottleGroup = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    if (!bottleGroup.current) return;
-    const t = clock.elapsedTime;
-    bottleGroup.current.rotation.y = -0.24 + Math.sin(t * 0.32) * 0.22;
-    bottleGroup.current.rotation.x = 0.02 + Math.sin(t * 0.21) * 0.025;
-    bottleGroup.current.position.y = -0.05 + Math.sin(t * 0.72) * 0.055;
-  });
-  const capsule = useMemo(() => new THREE.CapsuleGeometry(0.16, 0.42, 8, 20), []);
-  const tablet = useMemo(() => new THREE.CylinderGeometry(0.16, 0.16, 0.07, 40), []);
-  const bottle = useMemo(() => new THREE.CylinderGeometry(0.48, 0.48, 1.55, 64, 1, false), []);
-  const cap = useMemo(() => new THREE.CylinderGeometry(0.51, 0.51, 0.25, 64), []);
-  const label = useMemo(() => new THREE.CylinderGeometry(0.486, 0.486, 0.62, 64, 1, true), []);
-  const blister = useMemo(() => new THREE.BoxGeometry(1.48, 0.88, 0.075), []);
-  return <>
-    <ambientLight intensity={1.45} />
-    <directionalLight position={[4, 5, 6]} intensity={3.1} color="#fff5df" />
-    <pointLight position={[-4, 1, 2]} intensity={2.4} color="#b8ed38" />
-    <pointLight position={[2, -3, 1]} intensity={1.8} color="#8ac7a0" />
-    <Float speed={1.05} rotationIntensity={0.16} floatIntensity={0.35}>
-      <group ref={bottleGroup} position={[-0.92, -0.05, 0]} rotation={[0.02, -0.24, -0.12]}>
-        <mesh geometry={bottle} position={[0, 0, 0]}>
-          <meshPhysicalMaterial color="#c77a28" roughness={0.2} metalness={0.05} clearcoat={0.9} transparent opacity={0.92} />
-        </mesh>
-        <mesh geometry={cap} position={[0, 0.91, 0]}>
-          <meshStandardMaterial color="#f4f5e9" roughness={0.3} />
-        </mesh>
-        <mesh geometry={label} position={[0, -0.08, 0.012]}>
-          <meshStandardMaterial color="#f8fbf2" roughness={0.68} />
-        </mesh>
-        <mesh position={[0, -0.08, 0.49]}>
-          <boxGeometry args={[0.12, 0.42, 0.035]} />
-          <meshStandardMaterial color="#5d9639" />
-        </mesh>
-        <mesh position={[0, -0.08, 0.51]}>
-          <boxGeometry args={[0.38, 0.12, 0.035]} />
-          <meshStandardMaterial color="#5d9639" />
-        </mesh>
-        <mesh position={[0, 0.55, 0]}>
-          <cylinderGeometry args={[0.49, 0.49, 0.06, 48]} />
-          <meshStandardMaterial color="#e5b66e" roughness={0.28} />
-        </mesh>
-      </group>
-    </Float>
-    <Float speed={1.35} rotationIntensity={0.24} floatIntensity={0.42}>
-      <group position={[0.95, -0.62, 0.15]} rotation={[0.16, -0.18, -0.3]}>
-        <mesh geometry={blister}>
-          <meshPhysicalMaterial color="#dce8dd" metalness={0.68} roughness={0.26} clearcoat={0.8} />
-        </mesh>
-        {Array.from({ length: 8 }, (_, i) => <group key={i} position={[-0.53 + (i % 4) * 0.35, i < 4 ? 0.2 : -0.2, 0.075]}>
-          <mesh geometry={tablet} rotation={[Math.PI / 2, 0, 0]}>
-            <meshPhysicalMaterial color={i % 3 === 0 ? "#b8ed38" : "#f7f8ef"} roughness={0.24} clearcoat={0.7} />
-          </mesh>
-          <mesh position={[0, 0, 0.045]}>
-            <sphereGeometry args={[0.105, 24, 16]} />
-            <meshPhysicalMaterial color={i % 3 === 0 ? "#b8ed38" : "#f7f8ef"} roughness={0.24} />
-          </mesh>
-        </group>)}
-      </group>
-    </Float>
-    <Float speed={1.7} rotationIntensity={0.55} floatIntensity={0.8}>
-      <mesh geometry={capsule} position={[1.3, 0.95, 0.35]} rotation={[0.3, 0.2, -0.72]}>
-        <meshPhysicalMaterial color="#b8ed38" roughness={0.2} clearcoat={1} />
-      </mesh>
-    </Float>
-    <Float speed={1.2} rotationIntensity={0.45} floatIntensity={0.65}>
-      <mesh geometry={capsule} position={[-0.12, 1.15, -0.5]} rotation={[0.5, 0.1, 0.9]} scale={0.7}>
-        <meshPhysicalMaterial color="#f4f7e9" roughness={0.18} clearcoat={1} />
-      </mesh>
-    </Float>
-  </>;
+  return <video ref={videoRef} className="assistant-video" autoPlay muted loop playsInline preload="metadata"
+    poster="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1600&q=85"
+    aria-label="Pharmacy care and medicine video" />;
 }
 
 function Reveal({ children, className = "", delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
@@ -545,9 +427,7 @@ function ContactPage() {
   ];
   return <main className="contact-page">
     <section className="contact-hero">
-      <ContactHeroVideo />
-      <div className="contact-hero-overlay" />
-      <span className="eyebrow">YOUR HEALTH, OUR PRIORITY</span>
+            <span className="eyebrow">YOUR HEALTH, OUR PRIORITY</span>
       <h1>We’re here for <em>your wellbeing.</em></h1>
       <p>Visit Mudamburi Pharmacy in Chivi, call our team, or send us a message. We’ll be glad to hear from you.</p>
       <span className="contact-hero-mark" aria-hidden="true"><ShieldCheck size={22} /></span>
@@ -712,7 +592,7 @@ function App() {
       </section>
 
       <section className="assistant-section section-pad" id="assistant">
-        <Reveal className="assistant-decoration"><div className="assistant-scene-glow" /><PharmacyScene /><span className="scene-caption">CARE • SCIENCE • WELLNESS</span></Reveal>
+        <Reveal className="assistant-decoration"><div className="assistant-scene-glow" /><AssistantVideo /><span className="scene-caption">CARE • SCIENCE • WELLNESS</span></Reveal>
         <Reveal className="assistant-copy"><span className="eyebrow eyebrow-light">ASK. LEARN. FEEL INFORMED.</span><h2>Medicine questions deserve <em>thoughtful answers.</em></h2><p>Ask our AI pharmacy information assistant about how medicines work, medicine safety, common side effects and what to discuss with a pharmacist.</p><ul className="assistant-points"><li><CheckCircle2 size={17} /> Clear explanations, without unnecessary jargon</li><li><CheckCircle2 size={17} /> General information about medicine use and safety</li><li><CheckCircle2 size={17} /> Knows when to direct you to a human professional</li></ul><button className="button button-gold" onClick={() => setAssistantOpen(true)}>Ask the pharmacy assistant <ArrowUpRight size={17} /></button><small className="assistant-small">AI-generated information is not a diagnosis or prescription.</small></Reveal>
       </section>
 
