@@ -294,8 +294,15 @@ function AdminPanel({ user, posts, hours, onClose, onRefresh }: {
         form.append("folder", auth.folder);
         form.append("useUniqueFileName", "true");
         form.append("overwriteFile", "false");
-        const response = await fetch("https://upload.imagekit.io/api/v1/files", { method: "POST", body: form });
-        const result = await response.json() as { fileId?: string; url?: string; message?: string; error?: { message?: string } };
+        const response = await fetch("https://upload.imagekit.io/api/v1/files/upload", { method: "POST", body: form });
+        const responseText = await response.text();
+        let result: { fileId?: string; url?: string; message?: string; error?: { message?: string } } = {};
+        try {
+          result = JSON.parse(responseText) as typeof result;
+        } catch {
+          const contentType = response.headers.get("content-type") || "unknown content type";
+          throw new Error(`Image upload service returned an unexpected response (HTTP ${response.status}, ${contentType}). Please try again; if it continues, check the ImageKit upload configuration.`);
+        }
         if (!response.ok || !result.fileId || !result.url) {
           throw new Error(result.message ?? result.error?.message ?? "ImageKit could not upload this file.");
         }
