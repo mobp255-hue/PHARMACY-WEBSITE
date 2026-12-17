@@ -499,10 +499,9 @@ body, .site-shell { color: #193522; background: #f6faef; }
   .thread-card.selected, .thread-card:hover { background:#203a25; }
   .contact-hero-video { filter:brightness(.48) saturate(.9); }
 }
-@media (max-width: 1023px) {
-  .contact-hero-video, .contact-hero-overlay { display:none; }
-}
-.contact-hero { isolation:isolate; }
+.contact-hero { isolation:isolate; background:#123b24; }
+.contact-hero h1, .contact-hero p, .contact-hero .eyebrow { color:#f0f6ed; text-shadow:0 2px 18px rgba(0,0,0,.35); }
+.contact-hero-mark { background:#d9efbd; color:#285a32; }
 .contact-hero > :not(.contact-hero-video):not(.contact-hero-overlay) { position:relative; z-index:2; }
 .contact-hero-video { position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; object-position:center 42%; }
 .contact-hero-overlay { position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,rgba(4,25,14,.82),rgba(4,25,14,.58)); }
