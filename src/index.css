@@ -288,16 +288,15 @@ body, .site-shell { color: #193522; background: #f6faef; }
 }
 
 
-/* Premium 3D pharmacy artwork in the AI assistant section */
-.assistant-decoration { min-height: 390px; height: 390px; max-width: 500px; overflow: visible; isolation: isolate; }
-.assistant-canvas { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; z-index: 2; outline: none; }
+/* Video artwork in the AI pharmacy assistant section */
+.assistant-decoration { min-height: 390px; height: 390px; max-width: 500px; overflow: hidden; isolation: isolate; border-radius: 24px; }
+.assistant-video { position: absolute; inset: 0; z-index: 1; display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 24px; background: #10291b; box-shadow: 0 26px 70px rgba(0,0,0,.24); }
 .assistant-scene-glow { position: absolute; width: 76%; height: 70%; border-radius: 50%; background: radial-gradient(ellipse,rgba(184,237,56,.17) 0%,rgba(92,164,94,.11) 38%,transparent 74%); filter: blur(18px); z-index: 0; }
-.scene-caption { position: absolute; z-index: 3; bottom: 4px; left: 50%; transform: translateX(-50%); color: rgba(229,244,218,.72); font-size: 8px; font-weight: 800; letter-spacing: .24em; white-space: nowrap; }
-.assistant-decoration .assistant-orbit, .assistant-decoration .assistant-center, .assistant-decoration .deco-dot { display: none; }
+.scene-caption { position: absolute; z-index: 3; bottom: 14px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,.9); background: rgba(5,22,12,.58); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 8px 14px; font-size: 8px; font-weight: 800; letter-spacing: .24em; white-space: nowrap; backdrop-filter: blur(8px); }
 @media (max-width: 760px) {
   .assistant-decoration { height: 300px; min-height: 300px; max-width: 380px; width: 100%; }
-  .assistant-canvas { height: 100% !important; }
-  .scene-caption { font-size: 7px; bottom: 0; }
+  .assistant-video { height: 100%; }
+  .scene-caption { font-size: 7px; bottom: 10px; }
 }
 
 
@@ -497,15 +496,7 @@ body, .site-shell { color: #193522; background: #f6faef; }
   .message-own .message-bubble { background:#263e27; }
   .thread-card { background:#14251a; border-color:#2b4430; color:#e8f1e5; }
   .thread-card.selected, .thread-card:hover { background:#203a25; }
-  .contact-hero-video { filter:brightness(.48) saturate(.9); }
 }
-.contact-hero { isolation:isolate; background:#123b24; }
-.contact-hero h1, .contact-hero p, .contact-hero .eyebrow { color:#f0f6ed; text-shadow:0 2px 18px rgba(0,0,0,.35); }
+.contact-hero { background:linear-gradient(135deg,#153d27,#285a32); }
+.contact-hero h1, .contact-hero p, .contact-hero .eyebrow { color:#f0f6ed; text-shadow:0 2px 18px rgba(0,0,0,.22); }
 .contact-hero-mark { background:#d9efbd; color:#285a32; }
-.contact-hero > :not(.contact-hero-video):not(.contact-hero-overlay) { position:relative; z-index:2; }
-.contact-hero-video { position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; object-position:center 42%; }
-.contact-hero-overlay { position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,rgba(4,25,14,.82),rgba(4,25,14,.58)); }
-@media (min-width: 1024px) {
-  .contact-hero { background:#102419; }
-  .contact-hero h1, .contact-hero p, .contact-hero .eyebrow { color:#f0f6ed; text-shadow:0 2px 18px rgba(0,0,0,.35); }
-}
