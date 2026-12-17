@@ -422,3 +422,91 @@ body, .site-shell { color: #193522; background: #f6faef; }
   .contact-quote-card { min-height: unset; padding: 20px; }
   .contact-quote-card p { font-size: 15px; }
 }
+
+
+/* Desktop-first dark appearance: phones retain the existing light theme. */
+@media (min-width: 1024px) {
+  :root { color-scheme: dark; --cream:#0b1510; --paper:#111f17; --ink:#e8f1e5; --muted:#b0c2ae; --line:#2a4030; --forest:#b8ed38; }
+  html, body { background:#0b1510; color:#e8f1e5; }
+  body, .site-shell { background:#0b1510 !important; color:#e8f1e5 !important; }
+  .announcement-strip { background:#050b07; color:#c8d7c5; }
+  .site-header { background:rgba(12,24,16,.94); border-color:#263b2c; }
+  .brand-wordmark strong { color:#f0f6ed; }
+  .brand-wordmark small { color:#a6b9a2; }
+  .main-nav a { color:#c0d0bd; }
+  .main-nav a:hover, .quiet-link:hover { color:#c8f47b; }
+  .button-outline { color:#d9e8d4; border-color:#526b55; }
+  .button-outline:hover, .icon-button:hover { background:#1b3021; color:#dfff9b; }
+  .button-primary { color:#102014; background:#b8ed38; }
+  .button-primary:hover { background:#c9f56b; }
+  .button-admin { background:#203a25; color:#dfff9b; }
+  .user-avatar { background:#2a442d; color:#dfff9b; }
+  .intro-section, .updates-section, .closing-section { background:#0b1510 !important; color:#e8f1e5; }
+  .section-heading h2, .section-topline h2, .closing-inner h2,
+  .care-card h3, .news-card h3 { color:#edf5e9; }
+  .section-heading h2 em, .section-topline h2 em, .closing-inner h2 em { color:#c8f47b; }
+  .section-heading p, .closing-inner p, .care-card p, .news-card p { color:#b7c8b3; }
+  .eyebrow, .care-number, .updates-side-note, .news-kind, .news-kind span { color:#b4c9aa; }
+  .care-card, .news-card, .empty-updates, .announcement-card {
+    background:#122219 !important; border-color:#2b4430 !important; color:#e8f1e5;
+    box-shadow:0 18px 44px rgba(0,0,0,.22);
+  }
+  .care-card-featured { background:#1a2b1c !important; }
+  .care-card .arrow-action { color:#c8f47b; }
+  .empty-updates strong { color:#edf5e9; }
+  .empty-updates p { color:#b7c8b3; }
+  .assistant-section { background:#071d13; }
+  .hours-card { background:linear-gradient(125deg,#102c1b,#1a4226); border:1px solid #315438; }
+  .closing-inner { background:#13251a; border-color:#2b4430; }
+  .site-footer { background:#050d08; color:#edf5e9; }
+  .footer-main > p, .footer-quick a, .footer-bottom { color:#b9cbb5; }
+  .footer-bottom { border-color:#304536; }
+  .staff-link { color:#dfff9b; }
+  .contact-page { background:#0b1510 !important; color:#e8f1e5; }
+  .contact-hero { background:#102419; }
+  .contact-hero h1 { color:#f0f6ed; }
+  .contact-hero p { color:#e0ebdc; }
+  .contact-hero-mark { background:#233d27; color:#dfff9b; }
+  .contact-content { color:#e8f1e5; }
+  .contact-details-card, .contact-map-card, .contact-quote-card {
+    background:#122219 !important; border-color:#2c4431 !important; color:#e8f1e5;
+    box-shadow:0 18px 46px rgba(0,0,0,.25);
+  }
+  .contact-card-heading h2, .contact-map-heading h2, .contact-wellness-heading h2,
+  .contact-quote-card p, .contact-bottom h2 { color:#edf5e9; }
+  .contact-details-card address, .contact-map-heading p, .contact-wellness-heading p,
+  .contact-quote-card small, .contact-bottom p { color:#b7c8b3; }
+  .contact-method { color:#edf5e9; }
+  .contact-method strong { color:#e5f0df; }
+  .contact-method small { color:#afc2ab; }
+  .contact-method:hover { background:#1b3021; }
+  .contact-icon, .contact-method-icon { background:#203a25; color:#dfff9b; }
+  .contact-map-link, .contact-email-link { color:#d2f48c; }
+  .contact-google-map { background:#1b3021; }
+  .contact-wellness { background:linear-gradient(145deg,#102219,#0b1510); }
+  .contact-bottom { background:#14291b; }
+  .modal-backdrop, .panel-scrim { background:rgba(0,0,0,.76); }
+  .modal-card, .side-panel, .admin-modal { background:#111f17; border-color:#304735; color:#e8f1e5; }
+  .modal-card h2, .panel-heading strong, .admin-topbar h2, .admin-content h3 { color:#edf5e9; }
+  .modal-card .muted, .panel-footnote, .admin-content p { color:#b5c7b1; }
+  .field-label { color:#d8e7d3; }
+  .field-label input, .composer textarea, .admin-content input, .admin-content textarea, .admin-content select {
+    background:#0a150e; border-color:#3a5540; color:#edf5e9;
+  }
+  .message-bubble { background:#1a2b20; color:#e8f1e5; }
+  .message-own .message-bubble { background:#263e27; }
+  .thread-card { background:#14251a; border-color:#2b4430; color:#e8f1e5; }
+  .thread-card.selected, .thread-card:hover { background:#203a25; }
+  .contact-hero-video { filter:brightness(.48) saturate(.9); }
+}
+@media (max-width: 1023px) {
+  .contact-hero-video, .contact-hero-overlay { display:none; }
+}
+.contact-hero { isolation:isolate; }
+.contact-hero > :not(.contact-hero-video):not(.contact-hero-overlay) { position:relative; z-index:2; }
+.contact-hero-video { position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; object-position:center 42%; }
+.contact-hero-overlay { position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,rgba(4,25,14,.82),rgba(4,25,14,.58)); }
+@media (min-width: 1024px) {
+  .contact-hero { background:#102419; }
+  .contact-hero h1, .contact-hero p, .contact-hero .eyebrow { color:#f0f6ed; text-shadow:0 2px 18px rgba(0,0,0,.35); }
+}

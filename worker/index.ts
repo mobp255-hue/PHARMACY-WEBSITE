@@ -367,7 +367,10 @@ async function handleAdminBootstrap(request: Request, env: Env): Promise<Respons
   if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
   if (!env.ADMIN_SETUP_TOKEN) return json({ error: "Admin bootstrap is disabled. Configure ADMIN_SETUP_TOKEN first." }, 503);
   const body = await request.json() as { setupToken?: string };
-  if (!body.setupToken || !safeEqual(body.setupToken, env.ADMIN_SETUP_TOKEN)) return json({ error: "Invalid one-time setup token." }, 403);
+  const submittedToken = typeof body.setupToken === "string" ? body.setupToken.trim() : "";
+  const configuredToken = env.ADMIN_SETUP_TOKEN.trim();
+  if (!configuredToken) return json({ error: "Admin bootstrap is disabled. Configure ADMIN_SETUP_TOKEN in the Production environment and deploy the Worker." }, 503);
+  if (!submittedToken || !safeEqual(submittedToken, configuredToken)) return json({ error: "Invalid one-time setup token. Check that the Production Worker was deployed with the same token you entered." }, 403);
   await env.DB.prepare("INSERT OR IGNORE INTO admin_account (id, user_id, created_at) VALUES (1, ?, ?)")
     .bind(user.id, new Date().toISOString()).run();
   const row = await env.DB.prepare("SELECT user_id FROM admin_account WHERE id = 1").first<{ user_id: string }>();

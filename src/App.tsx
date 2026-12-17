@@ -67,6 +67,36 @@ function LandingVideo() {
   return <video ref={videoRef} className="hero-video" autoPlay muted loop playsInline preload="auto" poster="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1920&q=80" aria-hidden="true" />;
 }
 
+function ContactHeroVideo() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const sources = [
+      "https://videos.pexels.com/video-files/8657656/8657656-hd_1920_1080_25fps.mp4",
+      "https://videos.pexels.com/video-files/8667842/8667842-hd_1920_1080_25fps.mp4",
+      "https://videos.pexels.com/video-files/8657620/8657620-hd_1920_1080_25fps.mp4",
+    ];
+    let sourceIndex = 0;
+    const playWhenReady = () => { void video.play().catch(() => undefined); };
+    const tryNextSource = () => {
+      if (sourceIndex >= sources.length) return;
+      video.src = sources[sourceIndex++];
+      video.load();
+    };
+    video.addEventListener("canplay", playWhenReady);
+    video.addEventListener("error", tryNextSource);
+    tryNextSource();
+    return () => {
+      video.removeEventListener("canplay", playWhenReady);
+      video.removeEventListener("error", tryNextSource);
+    };
+  }, []);
+  return <video ref={videoRef} className="contact-hero-video" autoPlay muted loop playsInline preload="metadata"
+    poster="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1920&q=85"
+    aria-label="Pharmacy care video" />;
+}
+
 function CapsuleScene() {
   return <Canvas camera={{ position: [0, 0, 6.8], fov: 38 }} dpr={[1, 1.6]} gl={{ alpha: true, antialias: true }} className="hero-canvas">
     <CapsuleContents />
@@ -477,14 +507,14 @@ function AdminSetupModal({ onClose, onComplete }: { onClose: () => void; onCompl
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
-    try { await api("/api/admin/bootstrap", { method: "POST", body: JSON.stringify({ setupToken: token }) }); const data = await api<{ user: User }>("/api/me"); if (data.user) onComplete(data.user); onClose(); }
+    try { await api("/api/admin/bootstrap", { method: "POST", body: JSON.stringify({ setupToken: token.trim() }) }); const data = await api<{ user: User }>("/api/me"); if (data.user) onComplete(data.user); onClose(); }
     catch (e) { setError(e instanceof Error ? e.message : "Administrator setup failed."); }
     finally { setBusy(false); }
   }
   return <div className="modal-backdrop"><form className="modal-card profile-card" onSubmit={submit}>
     <div className="auth-emblem"><ShieldCheck size={24} /></div><p className="eyebrow">ONE-TIME OWNER SETUP</p><h2>Claim the <em>admin seat.</em></h2>
     <p className="muted">Sign in with the Google account that should own the pharmacy website, then enter the one-time Cloudflare setup token. The database permits only one administrator.</p>
-    <label className="field-label">One-time setup token<input type="password" value={token} onChange={(e) => setToken(e.target.value)} required autoComplete="off" /></label>
+    <label className="field-label">One-time setup token<input type="password" value={token} onChange={(e) => setToken(e.target.value)} required autoComplete="off" autoCapitalize="off" spellCheck={false} /></label>
     {error && <p className="form-error">{error}</p>}
     <button className="button button-primary full-button" disabled={busy}>{busy ? "Verifying…" : "Claim administrator access"} <ArrowRight size={17} /></button>
     <button type="button" className="text-button" onClick={onClose}>Cancel</button>
@@ -515,10 +545,12 @@ function ContactPage() {
   ];
   return <main className="contact-page">
     <section className="contact-hero">
+      <ContactHeroVideo />
+      <div className="contact-hero-overlay" />
       <span className="eyebrow">YOUR HEALTH, OUR PRIORITY</span>
       <h1>We’re here for <em>your wellbeing.</em></h1>
       <p>Visit Mudamburi Pharmacy in Chivi, call our team, or send us a message. We’ll be glad to hear from you.</p>
-      <span className="contact-hero-mark" aria-hidden="true"><HeartPulse size={22} /></span>
+      <span className="contact-hero-mark" aria-hidden="true"><ShieldCheck size={22} /></span>
     </section>
     <section className="contact-content">
       <div className="contact-details-card">
@@ -529,7 +561,7 @@ function ContactPage() {
       <div className="contact-details-card">
         <div className="contact-card-heading"><span className="contact-icon"><Phone size={21} /></span><div><span className="eyebrow">CALL OR MESSAGE</span><h2>Phone & WhatsApp</h2></div></div>
         <div className="contact-method-list">
-          {contacts.map((item) => <a className="contact-method" href={item.href} key={item.value}>
+          {contacts.map((item) => <a className="contact-method" href={item.href} key={item.value} target={item.label === "WhatsApp" ? "_blank" : undefined} rel={item.label === "WhatsApp" ? "noopener noreferrer" : undefined}>
             <span className="contact-method-icon">{item.icon}</span><span><small>{item.label}</small><strong>{item.value}</strong></span><ArrowUpRight className="contact-method-arrow" size={16} />
           </a>)}
         </div>
@@ -620,16 +652,17 @@ function App() {
   useEffect(() => { if (newsPage > newsPageCount) setNewsPage(newsPageCount); }, [newsPage, newsPageCount]);
   const hoursReady = hours.every((day) => day.closed || (day.open && day.close));
   const isContactPage = window.location.pathname.replace(/\/+$/, "") === "/contact";
+  const sectionHref = (id: string) => isContactPage ? `/#${id}` : `#${id}`;
 
   return <div className="site-shell" id="top">
     <div className="announcement-strip"><span className="strip-dot" />Thoughtful care. Clear answers. A healthier everyday.</div>
     <header className="site-header">
       <Brand />
       <nav className={"main-nav " + (mobileMenu ? "nav-open" : "")}>
-        <a href="#care" onClick={() => setMobileMenu(false)}>Our care</a>
-        <a href="#assistant" onClick={() => setMobileMenu(false)}>Medicine guide</a>
-        <a href="#updates" onClick={() => setMobileMenu(false)}>Updates</a>
-        <a href="#hours" onClick={() => setMobileMenu(false)}>Opening hours</a>
+        <a href={sectionHref("care")} onClick={() => setMobileMenu(false)}>Our care</a>
+        <a href={sectionHref("assistant")} onClick={() => setMobileMenu(false)}>Medicine guide</a>
+        <a href={sectionHref("updates")} onClick={() => setMobileMenu(false)}>Updates</a>
+        <a href={sectionHref("hours")} onClick={() => setMobileMenu(false)}>Opening hours</a>
         <a href="/contact" onClick={() => setMobileMenu(false)} aria-current={isContactPage ? "page" : undefined}>Contact us</a>
       </nav>
       <div className="header-actions">
@@ -652,7 +685,7 @@ function App() {
             <p className="hero-lede">A more thoughtful pharmacy experience. Clear medicine information, helpful people and a place to feel looked after.</p>
             <div className="hero-actions">
               <button className="button button-gold" onClick={openChat}>Speak with our team <ArrowRight size={17} /></button>
-              <a className="quiet-link" href="#care">Discover our approach <ArrowDown size={15} /></a>
+              <a className="quiet-link" href={sectionHref("care")}>Discover our approach <ArrowDown size={15} /></a>
             </div>
             <div className="hero-proof"><span className="proof-icon"><ShieldCheck size={16} /></span><span>Human support when it matters.<br /><strong>Helpful information, without the guesswork.</strong></span></div>
           </motion.div>
@@ -673,8 +706,8 @@ function App() {
         <Reveal className="section-heading"><span className="eyebrow">A LITTLE MORE PERSONAL</span><h2>Care that goes beyond <em>the counter.</em></h2><p>Healthcare feels better when information is clear and support is easy to reach. We are building a simpler way to connect with Mudamburi Pharmacy.</p></Reveal>
         <div className="care-grid">
           <Reveal className="care-card care-card-featured" delay={0.06}><div className="care-number">01 / PERSONAL SUPPORT</div><div className="care-icon"><Stethoscope size={23} /></div><h3>A real conversation.</h3><p>Start a private chat with the pharmacy team and keep your conversation in one place.</p><button className="arrow-action" onClick={openChat}>Start a conversation <ArrowUpRight size={17} /></button><div className="card-watermark"><MessageCircle /></div></Reveal>
-          <Reveal className="care-card" delay={0.13}><div className="care-number">02 / MEDICINE CLARITY</div><div className="care-icon care-icon-soft"><Microscope size={22} /></div><h3>Understand your medicines.</h3><p>Explore medicine information, common side effects and useful questions to take to a pharmacist.</p><a className="arrow-action" href="#assistant">Explore the guide <ArrowUpRight size={17} /></a></Reveal>
-          <Reveal className="care-card" delay={0.2}><div className="care-number">03 / STAY INFORMED</div><div className="care-icon care-icon-gold"><Bell size={22} /></div><h3>Know what is happening.</h3><p>Find pharmacy announcements, helpful updates and the latest information shared by the team.</p><a className="arrow-action" href="#updates">See latest updates <ArrowUpRight size={17} /></a></Reveal>
+          <Reveal className="care-card" delay={0.13}><div className="care-number">02 / MEDICINE CLARITY</div><div className="care-icon care-icon-soft"><Microscope size={22} /></div><h3>Understand your medicines.</h3><p>Explore medicine information, common side effects and useful questions to take to a pharmacist.</p><a className="arrow-action" href={sectionHref("assistant")}>Explore the guide <ArrowUpRight size={17} /></a></Reveal>
+          <Reveal className="care-card" delay={0.2}><div className="care-number">03 / STAY INFORMED</div><div className="care-icon care-icon-gold"><Bell size={22} /></div><h3>Know what is happening.</h3><p>Find pharmacy announcements, helpful updates and the latest information shared by the team.</p><a className="arrow-action" href={sectionHref("updates")}>See latest updates <ArrowUpRight size={17} /></a></Reveal>
         </div>
       </section>
 
@@ -719,7 +752,7 @@ function App() {
       </section>
     </main>}
 
-    <footer className="site-footer"><div className="footer-main"><Brand light /><p>Thoughtful pharmacy care, clear medicine information and a simpler way to connect.</p><div className="footer-quick"><a href="#care">Our care</a><a href="#assistant">Medicine guide</a><a href="#updates">Updates</a><a href="#hours">Opening hours</a><a href="/contact">Contact us</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Mudamburi Pharmacy. All rights reserved.</span><span className="footer-disclaimer">AI information is educational and does not replace professional care.</span><a href="/?adminSetup=1" className="staff-link">Staff access</a></div></footer>
+    <footer className="site-footer"><div className="footer-main"><Brand light /><p>Thoughtful pharmacy care, clear medicine information and a simpler way to connect.</p><div className="footer-quick"><a href={sectionHref("care")}>Our care</a><a href={sectionHref("assistant")}>Medicine guide</a><a href={sectionHref("updates")}>Updates</a><a href={sectionHref("hours")}>Opening hours</a><a href="/contact">Contact us</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Mudamburi Pharmacy. All rights reserved.</span><span className="footer-disclaimer">AI information is educational and does not replace professional care.</span><a href="/?adminSetup=1" className="staff-link">Staff access</a></div></footer>
 
     <div className="floating-actions"><button className="float-assistant" onClick={() => setAssistantOpen(true)} aria-label="Open AI pharmacy assistant"><SparklesIcon size={20} /></button><button className="float-chat" onClick={openChat} aria-label="Open pharmacy live chat"><MessageCircle size={21} /><span>Chat</span></button></div>
 
