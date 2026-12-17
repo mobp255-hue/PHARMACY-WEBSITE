@@ -423,8 +423,8 @@ body, .site-shell { color: #193522; background: #f6faef; }
 }
 
 
-/* Desktop-first dark appearance: phones retain the existing light theme. */
-@media (min-width: 1024px) {
+/* Consistent dark appearance across desktop and mobile screens. */
+@media (min-width: 0px) {
   :root { color-scheme: dark; --cream:#0b1510; --paper:#111f17; --ink:#e8f1e5; --muted:#b0c2ae; --line:#2a4030; --forest:#b8ed38; }
   html, body { background:#0b1510; color:#e8f1e5; }
   body, .site-shell { background:#0b1510 !important; color:#e8f1e5 !important; }
