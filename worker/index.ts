@@ -346,7 +346,7 @@ async function presentChatMessage(row: Record<string, unknown>, env: Env) {
   try {
     const parsed = JSON.parse(body) as { type?: string; filePath?: string; mimeType?: string; duration?: number };
     if (parsed.type === "voice" && typeof parsed.filePath === "string" &&
-      parsed.filePath.startsWith("/mudamburi-pharmacy/private-chat/")) {
+      parsed.filePath.startsWith("/mudamburi-pharmacy/private-chat/" + String(row.thread_id ?? "") + "/")) {
       body = JSON.stringify({
         type: "voice",
         url: await signedChatVoiceUrl(parsed.filePath, env),
@@ -406,7 +406,7 @@ async function handleChatThread(request: Request, env: Env): Promise<Response> {
   if (auth instanceof Response) return auth;
   const threadId = await getOrCreateThread(auth, env);
   const rows = await env.DB.prepare(
-    "SELECT id, user_id, sender_role, body, created_at FROM chat_messages WHERE thread_id = ? ORDER BY created_at DESC LIMIT 100"
+    "SELECT id, thread_id, user_id, sender_role, body, created_at FROM chat_messages WHERE thread_id = ? ORDER BY created_at DESC LIMIT 100"
   ).bind(threadId).all();
   const messages = await Promise.all((rows.results ?? []).reverse().map((row: Record<string, unknown>) => presentChatMessage(row, env)));
   return json({ threadId, messages, isAdmin: auth.isAdmin });
@@ -435,7 +435,15 @@ async function handleAdminChats(request: Request, env: Env): Promise<Response> {
   const result = await env.DB.prepare(
     "SELECT t.id, t.customer_id, t.status, t.updated_at, u.name AS customer_name, (SELECT body FROM chat_messages m WHERE m.thread_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_message FROM chat_threads t JOIN users u ON u.id = t.customer_id ORDER BY t.updated_at DESC LIMIT 60"
   ).all();
-  return json({ threads: result.results ?? [] });
+  const threads = (result.results ?? []).map((row: Record<string, unknown>) => {
+    let lastMessage = row.last_message == null ? null : String(row.last_message);
+    try {
+      const parsed = JSON.parse(lastMessage ?? "") as { type?: string };
+      if (parsed.type === "voice") lastMessage = "Voice message";
+    } catch { /* Ordinary text preview. */ }
+    return { ...row, last_message: lastMessage };
+  });
+  return json({ threads });
 }
 
 async function handleUpdateHours(request: Request, env: Env): Promise<Response> {
@@ -701,7 +709,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     const threadId = adminChatMatch[1];
     const thread = await env.DB.prepare("SELECT id FROM chat_threads WHERE id = ?").bind(threadId).first();
     if (!thread) return json({ error: "Chat not found." }, 404);
-    const rows = await env.DB.prepare("SELECT id, user_id, sender_role, body, created_at FROM chat_messages WHERE thread_id = ? ORDER BY created_at ASC LIMIT 100")
+    const rows = await env.DB.prepare("SELECT id, thread_id, user_id, sender_role, body, created_at FROM chat_messages WHERE thread_id = ? ORDER BY created_at ASC LIMIT 100")
       .bind(threadId).all();
     return json({ threadId, messages: await Promise.all((rows.results ?? []).map((row: Record<string, unknown>) => presentChatMessage(row, env))) });
   }
