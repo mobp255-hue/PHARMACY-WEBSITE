@@ -196,6 +196,7 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
       const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg"].find((type) => MediaRecorder.isTypeSupported(type)) || "";
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       const chunks: BlobPart[] = [];
+      let recordingFailed = false;
       discardRecordingRef.current = false;
       recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
       recorder.onstop = async () => {
@@ -206,7 +207,7 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
           window.clearTimeout(recordTimerRef.current);
           recordTimerRef.current = null;
         }
-        if (!mountedRef.current || discardRecordingRef.current) return;
+        if (!mountedRef.current || discardRecordingRef.current || recordingFailed) return;
         setRecording(false);
 
         const duration = Math.min(60, Math.max(1, Math.round((Date.now() - recordStartedRef.current) / 1000)));
@@ -251,8 +252,14 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
         }
       };
       recorder.onerror = () => {
+        recordingFailed = true;
+        if (recordTimerRef.current !== null) {
+          window.clearTimeout(recordTimerRef.current);
+          recordTimerRef.current = null;
+        }
         stream.getTracks().forEach((track) => track.stop());
         if (recordStreamRef.current === stream) recordStreamRef.current = null;
+        if (recorderRef.current === recorder) recorderRef.current = null;
         if (mountedRef.current) {
           setRecording(false);
           setError("Voice recording stopped unexpectedly. Please try again.");
