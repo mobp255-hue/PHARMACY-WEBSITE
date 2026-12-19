@@ -500,3 +500,27 @@ body, .site-shell { color: #193522; background: #f6faef; }
 .contact-hero { background:linear-gradient(135deg,#153d27,#285a32); }
 .contact-hero h1, .contact-hero p, .contact-hero .eyebrow { color:#f0f6ed; text-shadow:0 2px 18px rgba(0,0,0,.22); }
 .contact-hero-mark { background:#d9efbd; color:#285a32; }
+
+
+/* Private chat voice notes and direct-call controls */
+.chat-panel-title { min-width: 0; flex: 1; }
+.chat-call-actions { display: flex; align-items: center; gap: 4px; }
+.chat-call-actions .icon-button, .voice-record-button { min-width: 42px; min-height: 42px; position: relative; }
+.chat-call-actions .icon-button:disabled { opacity: .4; cursor: not-allowed; }
+.voice-record-button { flex: 0 0 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--green-700, #246b43); }
+.recording-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #d92d20; box-shadow: 0 0 0 3px rgba(217,45,32,.14); }
+.voice-message { display: flex; align-items: center; gap: 10px; min-width: min(280px, 68vw); padding-top: 5px; }
+.voice-message audio { width: 100%; max-width: 270px; height: 38px; }
+.chat-size-note { margin: -8px 18px 14px; color: #78847d; font-size: 11px; line-height: 1.5; }
+.call-panel { margin: 10px 16px; padding: 14px; border: 1px solid rgba(48,117,78,.2); border-radius: 14px; background: #f2f8f3; display: grid; gap: 12px; color: #183b27; }
+.call-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.call-video-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 34%); gap: 8px; }
+.call-video-grid video { width: 100%; max-height: 240px; aspect-ratio: 4/3; object-fit: cover; background: #17251c; border-radius: 10px; }
+.call-video-grid video:last-child { max-height: 130px; }
+.call-panel audio { width: 100%; }
+@media (max-width: 520px) {
+  .chat-call-actions { gap: 0; }
+  .chat-call-actions .icon-button { min-width: 38px; min-height: 40px; }
+  .voice-message { min-width: min(230px, 62vw); }
+  .voice-message audio { max-width: 220px; }
+}
