@@ -177,7 +177,7 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
       <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask a medicine question…" rows={2} maxLength={2200} />
       <button className="send-button" type="submit" disabled={busy || !draft.trim()} aria-label="Send question"><Send size={18} /></button>
     </form>
-    <p className="panel-footnote">Chat messages are stored for continuity. Do not share ID numbers, payment details or information that is not needed for your question.</p>
+    <p className="panel-footnote">This assistant conversation is temporary and is cleared when you close this panel. Your questions are sent to Cloudflare Workers AI to generate replies. Do not share ID numbers, payment details or sensitive personal health information.</p>
   </motion.aside>;
 }
 
@@ -189,8 +189,16 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("Connecting securely…");
   const [error, setError] = useState("");
+  const [sendingMessage, setSendingMessage] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
+  const pendingMessageRef = useRef<{ id: string; body: string } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  function failPendingSend() {
+    if (!pendingMessageRef.current) return;
+    pendingMessageRef.current = null;
+    setSendingMessage(false);
+    setError("The message was not confirmed as saved. Your text is still here; please try again.");
+  }
   useEffect(() => {
     if (!user || user.age === null) return;
     let cancelled = false;
@@ -205,35 +213,80 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
         const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
         socket = new WebSocket(scheme + "//" + window.location.host + (adminMode ? "/api/chat/ws/" : "/api/chat/ws/") + detail.threadId);
         socketRef.current = socket;
-        socket.onopen = () => setStatus("Connected · Messages are private");
+        socket.onopen = () => { if (!cancelled) setStatus("Connected · Messages are private"); };
         socket.onmessage = (event) => {
+          if (cancelled) return;
           try {
-            const incoming = JSON.parse(event.data) as Message & { type?: string; signal?: unknown };
+            const incoming = JSON.parse(event.data) as Message & {
+              type?: string; signal?: unknown; error?: string; clientMessageId?: string;
+            };
             if (incoming.type === "call-signal") {
               window.dispatchEvent(new CustomEvent("mp-call-signal", { detail: { signal: incoming.signal } }));
               return;
+            }
+            if (incoming.error) {
+              setError(incoming.error);
+              pendingMessageRef.current = null;
+              setSendingMessage(false);
+              return;
+            }
+            if (incoming.clientMessageId && pendingMessageRef.current?.id === incoming.clientMessageId) {
+              const pending = pendingMessageRef.current;
+              pendingMessageRef.current = null;
+              setDraft((current) => current === pending.body ? "" : current);
+              setSendingMessage(false);
+              setError("");
             }
             if (!incoming.id) return;
             setMessages((old) => old.some((item) => item.id === incoming.id) ? old : [...old, incoming]);
           } catch { /* Ignore malformed socket messages. */ }
         };
-        socket.onclose = () => setStatus("Connection closed · Reopen chat to reconnect");
-        socket.onerror = () => setStatus("Connection interrupted · Please try again");
+        socket.onclose = () => {
+          if (cancelled) return;
+          setStatus("Connection closed · Reopen chat to reconnect");
+          failPendingSend();
+        };
+        socket.onerror = () => {
+          if (cancelled) return;
+          setStatus("Connection interrupted · Please try again");
+          failPendingSend();
+        };
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Unable to open this chat.");
-        setStatus("Not connected");
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : "Unable to open this chat.");
+          setStatus("Not connected");
+        }
       }
     }
     connect();
-    return () => { cancelled = true; socket?.close(); socketRef.current = null; };
+    return () => {
+      cancelled = true;
+      socket?.close();
+      socketRef.current = null;
+      pendingMessageRef.current = null;
+    };
   }, [user?.id, user?.age, threadId, adminMode]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
   function send(event: FormEvent) {
     event.preventDefault();
     const body = draft.trim();
-    if (!body || socketRef.current?.readyState !== WebSocket.OPEN) return;
-    socketRef.current.send(JSON.stringify({ body }));
-    setDraft("");
+    const socket = socketRef.current;
+    if (!body || sendingMessage) return;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      setError("The chat is disconnected. Your message is still here; reconnect before trying again.");
+      return;
+    }
+    const id = crypto.randomUUID();
+    pendingMessageRef.current = { id, body };
+    setSendingMessage(true);
+    setError("");
+    try {
+      socket.send(JSON.stringify({ body, clientMessageId: id }));
+    } catch {
+      pendingMessageRef.current = null;
+      setSendingMessage(false);
+      setError("Your message could not be sent. It is still here; please try again.");
+    }
   }
   if (!user) return <div className={inline ? "inline-chat-empty" : "side-panel"}><div className="panel-heading"><strong>Private pharmacist chat</strong><button className="icon-button" onClick={onClose}><X /></button></div><div className="empty-chat"><MessageCircle size={32} /><h3>Sign in to begin</h3><p>Your personal conversation is available after secure Google sign-in.</p></div></div>;
   if (user.age === null) return <div className={inline ? "inline-chat-empty" : "side-panel"}><div className="empty-chat"><UserRound size={32} /><h3>Complete your profile</h3><p>Add your age before starting a private consultation.</p></div></div>;
@@ -257,8 +310,8 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
     </div>
     <ChatMediaControls socketRef={socketRef} threadId={activeId || threadId || ""} disabled={status !== "Connected · Messages are private" || !activeId} />
     <form className="composer" onSubmit={send}>
-      <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a message…" rows={2} maxLength={1800} />
-      <button className="send-button" type="submit" disabled={!draft.trim() || status.startsWith("Not") || status.startsWith("Connection")} aria-label="Send message"><Send size={18} /></button>
+      <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a message…" rows={2} maxLength={1800} disabled={sendingMessage} />
+      <button className="send-button" type="submit" disabled={!draft.trim() || sendingMessage || status !== "Connected · Messages are private"} aria-label="Send message"><Send size={18} /></button>
     </form>
   </div>;
 }
