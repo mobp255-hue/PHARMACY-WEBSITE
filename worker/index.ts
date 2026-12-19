@@ -331,6 +331,76 @@ async function getOrCreateThread(user: AuthUser, env: Env): Promise<string> {
   return id;
 }
 
+
+async function signedChatVoiceUrl(filePath: string, env: Env): Promise<string> {
+  const endpoint = env.IMAGEKIT_URL_ENDPOINT.replace(/\/+$/, "");
+  const expires = Math.floor(Date.now() / 1000) + 15 * 60;
+  const key = await crypto.subtle.importKey("raw", encoder.encode(env.IMAGEKIT_PRIVATE_KEY), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+  const signatureBytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(filePath + expires)));
+  const signature = Array.from(signatureBytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return endpoint + filePath + "?ik-t=" + expires + "&ik-s=" + signature;
+}
+
+async function presentChatMessage(row: Record<string, unknown>, env: Env) {
+  let body = String(row.body ?? "");
+  try {
+    const parsed = JSON.parse(body) as { type?: string; filePath?: string; mimeType?: string; duration?: number };
+    if (parsed.type === "voice" && typeof parsed.filePath === "string" &&
+      parsed.filePath.startsWith("/mudamburi-pharmacy/private-chat/")) {
+      body = JSON.stringify({
+        type: "voice",
+        url: await signedChatVoiceUrl(parsed.filePath, env),
+        mimeType: String(parsed.mimeType ?? "audio/webm"),
+        duration: Number(parsed.duration ?? 0)
+      });
+    }
+  } catch { /* Ordinary text message. */ }
+  return { id: row.id, userId: row.user_id, role: row.sender_role, body, createdAt: row.created_at };
+}
+
+async function handleChatUpload(request: Request, env: Env): Promise<Response> {
+  const user = await requireUser(request, env);
+  if (user instanceof Response) return user;
+  if (!env.IMAGEKIT_PRIVATE_KEY?.trim() || !env.IMAGEKIT_URL_ENDPOINT?.trim()) {
+    return json({ error: "Private voice storage is not configured." }, 503);
+  }
+  let form: FormData;
+  try { form = await request.formData(); } catch { return json({ error: "Could not read the voice recording." }, 400); }
+  const threadId = String(form.get("threadId") ?? "");
+  const file = form.get("file");
+  const duration = Number(form.get("duration"));
+  if (!/^[a-f0-9-]{36}$/i.test(threadId)) return json({ error: "Invalid chat thread." }, 400);
+  const thread = await env.DB.prepare("SELECT customer_id FROM chat_threads WHERE id = ?").bind(threadId).first<{ customer_id: string }>();
+  if (!thread || (!user.isAdmin && thread.customer_id !== user.id)) return json({ error: "Chat not found." }, 404);
+  if (!(file instanceof File) || !file.size || file.size > 8 * 1024 * 1024) return json({ error: "Voice recordings must be smaller than 8 MB." }, 413);
+  const allowed = new Set(["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav"]);
+  if (!allowed.has(file.type)) return json({ error: "Unsupported voice format. Please use a supported browser." }, 415);
+  if (!Number.isInteger(duration) || duration < 1 || duration > 60) return json({ error: "Voice messages are limited to 60 seconds." }, 400);
+  const upload = new FormData();
+  upload.append("file", file, "voice-" + crypto.randomUUID() + (file.type === "audio/ogg" ? ".ogg" : ".webm"));
+  upload.append("fileName", "voice-" + crypto.randomUUID());
+  upload.append("folder", "/mudamburi-pharmacy/private-chat/" + threadId);
+  upload.append("isPrivateFile", "true");
+  upload.append("useUniqueFileName", "true");
+  upload.append("overwriteFile", "false");
+  let response: Response;
+  try {
+    response = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
+      method: "POST",
+      headers: { authorization: "Basic " + btoa(env.IMAGEKIT_PRIVATE_KEY + ":") },
+      body: upload
+    });
+  } catch { return json({ error: "Could not reach private voice storage. Please retry." }, 502); }
+  const raw = await response.text();
+  let result: { filePath?: string; message?: string } = {};
+  try { result = JSON.parse(raw) as typeof result; } catch { /* handled below */ }
+  if (!response.ok || !result.filePath || !result.filePath.startsWith("/mudamburi-pharmacy/private-chat/" + threadId + "/")) {
+    console.error("Private chat voice upload rejected:", response.status, raw.slice(0, 500));
+    return json({ error: "Private voice upload failed. Please try again." }, 502);
+  }
+  return json({ filePath: result.filePath, mimeType: file.type, duration });
+}
+
 async function handleChatThread(request: Request, env: Env): Promise<Response> {
   const auth = await requireUser(request, env);
   if (auth instanceof Response) return auth;
@@ -338,9 +408,7 @@ async function handleChatThread(request: Request, env: Env): Promise<Response> {
   const rows = await env.DB.prepare(
     "SELECT id, user_id, sender_role, body, created_at FROM chat_messages WHERE thread_id = ? ORDER BY created_at DESC LIMIT 100"
   ).bind(threadId).all();
-  const messages = (rows.results ?? []).reverse().map((row: Record<string, unknown>) => ({
-    id: row.id, userId: row.user_id, role: row.sender_role, body: row.body, createdAt: row.created_at
-  }));
+  const messages = await Promise.all((rows.results ?? []).reverse().map((row: Record<string, unknown>) => presentChatMessage(row, env)));
   return json({ threadId, messages, isAdmin: auth.isAdmin });
 }
 
@@ -600,6 +668,10 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   }
   if (path === "/api/assistant" && method === "POST") return handleAssistant(request, env);
   if (path === "/api/chat/thread" && method === "GET") return handleChatThread(request, env);
+  if (path === "/api/chat/upload" && method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
+    return handleChatUpload(request, env);
+  }
   const socketMatch = path.match(/^\/api\/chat\/ws\/([a-f0-9-]+)$/i);
   if (socketMatch && method === "GET") {
     const chatRooms = (ctx as ExecutionContext & { exports: { ChatRoom: DurableObjectNamespace } }).exports.ChatRoom;
@@ -631,9 +703,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     if (!thread) return json({ error: "Chat not found." }, 404);
     const rows = await env.DB.prepare("SELECT id, user_id, sender_role, body, created_at FROM chat_messages WHERE thread_id = ? ORDER BY created_at ASC LIMIT 100")
       .bind(threadId).all();
-    return json({ threadId, messages: (rows.results ?? []).map((row: Record<string, unknown>) => ({
-      id: row.id, userId: row.user_id, role: row.sender_role, body: row.body, createdAt: row.created_at
-    })) });
+    return json({ threadId, messages: await Promise.all((rows.results ?? []).map((row: Record<string, unknown>) => presentChatMessage(row, env))) });
   }
   if (path === "/api/admin/chats" && method === "GET") return handleAdminChats(request, env);
 
@@ -682,17 +752,44 @@ export class ChatRoom extends DurableObject<Env> {
       const attachment = socket.deserializeAttachment() as ChatAttachment | null;
       if (!attachment || !("threadId" in attachment) || !attachment.threadId) return;
       const raw = typeof message === "string" ? message : decoder.decode(message);
-      const parsed = JSON.parse(raw) as { body?: string };
-      const body = String(parsed.body ?? "").trim().slice(0, 1800);
+      if (raw.length > 64000) return;
+      const parsed = JSON.parse(raw) as { body?: string; type?: string; filePath?: string; mimeType?: string; duration?: number; signal?: { kind?: string; media?: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit } };
+      const threadId = attachment.threadId;
+      if (parsed.type === "call-signal") {
+        const signal = parsed.signal;
+        if (!signal || !["offer", "answer", "candidate", "hangup"].includes(String(signal.kind))) return;
+        if (signal.media && signal.media !== "audio" && signal.media !== "video") return;
+        const payload = JSON.stringify({ type: "call-signal", fromUserId: attachment.userId, signal });
+        for (const client of this.ctx.getWebSockets()) {
+          const other = client.deserializeAttachment() as ChatAttachment | null;
+          if (other && other.userId !== attachment.userId) {
+            try { client.send(payload); } catch { /* disconnected participant */ }
+          }
+        }
+        return;
+      }
+      let body = String(parsed.body ?? "").trim().slice(0, 1800);
+      if (parsed.type === "voice") {
+        const allowedAudio = new Set(["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav"]);
+        if (typeof parsed.filePath !== "string" ||
+          !parsed.filePath.startsWith("/mudamburi-pharmacy/private-chat/" + threadId + "/") ||
+          !allowedAudio.has(String(parsed.mimeType)) ||
+          !Number.isInteger(parsed.duration) || Number(parsed.duration) < 1 || Number(parsed.duration) > 60) return;
+        body = JSON.stringify({ type: "voice", filePath: parsed.filePath, mimeType: parsed.mimeType, duration: parsed.duration });
+      }
       if (!body) return;
-      const threadId = String((attachment as ChatAttachment & { threadId?: string }).threadId ?? "");
       const id = crypto.randomUUID();
       const createdAt = new Date().toISOString();
       await this.env.DB.prepare(
         "INSERT INTO chat_messages (id, thread_id, user_id, sender_role, body, created_at) VALUES (?, ?, ?, ?, ?, ?)"
       ).bind(id, threadId, attachment.userId, attachment.role, body, createdAt).run();
       await this.env.DB.prepare("UPDATE chat_threads SET updated_at = ? WHERE id = ?").bind(createdAt, threadId).run();
-      const payload = JSON.stringify({ id, userId: attachment.userId, role: attachment.role, body, createdAt });
+      let outgoingBody = body;
+      if (parsed.type === "voice") {
+        const voice = JSON.parse(body) as { filePath: string; mimeType: string; duration: number };
+        outgoingBody = JSON.stringify({ type: "voice", url: await signedChatVoiceUrl(voice.filePath, this.env), mimeType: voice.mimeType, duration: voice.duration });
+      }
+      const payload = JSON.stringify({ id, userId: attachment.userId, role: attachment.role, body: outgoingBody, createdAt });
       for (const client of this.ctx.getWebSockets()) {
         try { client.send(payload); } catch { /* A disconnected client is ignored. */ }
       }
