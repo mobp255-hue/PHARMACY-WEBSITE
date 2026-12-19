@@ -35,16 +35,17 @@ function useAccessibleDialog<T extends HTMLElement>(onClose: () => void) {
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    const activeDialog = dialog;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const selector = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
-    const getFocusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(selector))
+    const getFocusable = () => Array.from(activeDialog.querySelectorAll<HTMLElement>(selector))
       .filter((element) => !element.closest("[hidden]") && element.getAttribute("aria-hidden") !== "true");
-    (getFocusable()[0] ?? dialog).focus();
+    (getFocusable()[0] ?? activeDialog).focus();
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") { event.preventDefault(); closeRef.current(); return; }
       if (event.key !== "Tab") return;
       const items = getFocusable();
-      if (!items.length) { event.preventDefault(); dialog.focus(); return; }
+      if (!items.length) { event.preventDefault(); activeDialog.focus(); return; }
       const first = items[0], last = items[items.length - 1];
       if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
         event.preventDefault(); last.focus();
@@ -52,9 +53,9 @@ function useAccessibleDialog<T extends HTMLElement>(onClose: () => void) {
         event.preventDefault(); first.focus();
       }
     }
-    dialog.addEventListener("keydown", handleKeyDown);
+    activeDialog.addEventListener("keydown", handleKeyDown);
     return () => {
-      dialog.removeEventListener("keydown", handleKeyDown);
+      activeDialog.removeEventListener("keydown", handleKeyDown);
       if (previousFocus?.isConnected) previousFocus.focus();
     };
   }, []);
