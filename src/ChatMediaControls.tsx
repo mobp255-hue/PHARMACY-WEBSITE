@@ -158,7 +158,7 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
       recorder.onstop = async () => {
         stream.getTracks().forEach((track) => track.stop());
         const duration = Math.min(60, Math.max(1, Math.round((Date.now() - recordStartedRef.current) / 1000)));
-        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        const blob = new Blob(chunks, { type: (recorder.mimeType || "audio/webm").split(";")[0] });
         if (!blob.size) return;
         if (blob.size > 8 * 1024 * 1024) { setError("Voice message exceeds 8 MB. Record a shorter message."); return; }
         setUploading(true);
