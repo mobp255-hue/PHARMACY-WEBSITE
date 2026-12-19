@@ -29,7 +29,7 @@ const defaultHours: DayHours[] = [
 ].map((day) => ({ day, open: null, close: null, closed: false }));
 
 function Brand({ light = false }: { light?: boolean }) {
-  return <a className={"brand" + (light ? " brand-light" : "")} href="#top" aria-label="Mudamburi Pharmacy home">
+  return <a className={"brand" + (light ? " brand-light" : "")} href="/" aria-label="Mudamburi Pharmacy home">
     <span className="brand-symbol" aria-hidden="true"><svg viewBox="0 0 48 48" width="30" height="30" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" fillRule="evenodd" clipRule="evenodd" d="M37.0137 8.99665C36.5522 8.73021 35.9628 8.87245 35.6737 9.32005L28.7745 20H32.6603L37.5725 10.4163C37.8155 9.94209 37.644 9.36059 37.1826 9.09415L37.0137 8.99665ZM34.9077 20L39.3523 11.3286C40.0815 9.90593 39.567 8.16141 38.1826 7.3621L38.0137 7.2646C36.6292 6.46529 34.8612 6.892 33.9937 8.23481L26.3934 20H8H6V22H7V25C7 30.7841 10.7775 35.6859 16 37.373V41C16 41.5523 16.4477 42 17 42H31C31.5523 42 32 41.5523 32 41V37.373C37.2222 35.6859 41 30.7841 41 25V22H42V20H40H34.9077ZM39 22H9V25C9 31.0751 13.9249 36 20 36H28C34.0751 36 39 31.0751 39 25V22ZM20 38H18V40H30V38H28H20Z"/></svg></span>
     <span className="brand-wordmark"><strong>MUDAMBURI</strong><small>PHARMACY & WELLNESS</small></span>
   </a>;
@@ -490,8 +490,17 @@ function App() {
   const visibleNews = allNews.slice((safeNewsPage - 1) * newsPageSize, safeNewsPage * newsPageSize);
   useEffect(() => { if (newsPage > newsPageCount) setNewsPage(newsPageCount); }, [newsPage, newsPageCount]);
   const hoursReady = hours.every((day) => day.closed || (day.open && day.close));
-  const isContactPage = window.location.pathname.replace(/\/+$/, "") === "/contact";
-  const sectionHref = (id: string) => isContactPage ? `/#${id}` : `#${id}`;
+  const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
+  const isContactPage = currentPath === "/contact";
+  const page = currentPath === "/" ? "home"
+    : currentPath === "/care" ? "care"
+    : currentPath === "/medicine-guide" ? "medicine-guide"
+    : currentPath === "/updates" ? "updates"
+    : currentPath === "/hours" ? "hours" : "not-found";
+  const isHomePage = page === "home";
+  const sectionHref = (id: string) => ({
+    care: "/care", assistant: "/medicine-guide", updates: "/updates", hours: "/hours"
+  }[id] ?? "/");
 
   return <div className="site-shell" id="top">
     <div className="announcement-strip"><span className="strip-dot" />Thoughtful care. Clear answers. A healthier everyday.</div>
@@ -502,6 +511,10 @@ function App() {
         <a href={sectionHref("assistant")} onClick={() => setMobileMenu(false)}>Medicine guide</a>
         <a href={sectionHref("updates")} onClick={() => setMobileMenu(false)}>Updates</a>
         <a href={sectionHref("hours")} onClick={() => setMobileMenu(false)}>Opening hours</a>
+        <a href={sectionHref("care")} onClick={() => setMobileMenu(false)} aria-current={page === "care" ? "page" : undefined}>Our care</a>
+        <a href={sectionHref("assistant")} onClick={() => setMobileMenu(false)} aria-current={page === "medicine-guide" ? "page" : undefined}>Medicine guide</a>
+        <a href={sectionHref("updates")} onClick={() => setMobileMenu(false)} aria-current={page === "updates" ? "page" : undefined}>Updates</a>
+        <a href={sectionHref("hours")} onClick={() => setMobileMenu(false)} aria-current={page === "hours" ? "page" : undefined}>Opening hours</a>
         <a href="/contact" onClick={() => setMobileMenu(false)} aria-current={isContactPage ? "page" : undefined}>Contact us</a>
       </nav>
       <div className="header-actions">
@@ -513,7 +526,7 @@ function App() {
     </header>
 
     {isContactPage ? <ContactPage /> : <main>
-      <section className="hero-section">
+      {isHomePage && <><section className="hero-section">
         <LandingVideo />
         <div className="hero-video-overlay" />
         <div className="hero-glow hero-glow-one" /><div className="hero-glow hero-glow-two" />
@@ -539,23 +552,23 @@ function App() {
         <div className="hero-bottom"><span>PHARMACY, WITH A HUMAN TOUCH</span><span>SCROLL TO EXPLORE <ChevronDown size={14} /></span></div>
       </section>
 
-      {announced && <section className="announcement-card"><span><Bell size={17} /> PHARMACY NOTICE</span><strong>{announced.title}</strong><p>{announced.body}</p></section>}
+      {announced && <section className="announcement-card"><span><Bell size={17} /> PHARMACY NOTICE</span><strong>{announced.title}</strong><p>{announced.body}</p></section></>}
 
-      <section className="intro-section section-pad" id="care">
+      {page === "care" && <section className="intro-section section-pad" id="care">
         <Reveal className="section-heading"><span className="eyebrow">A LITTLE MORE PERSONAL</span><h2>Care that goes beyond <em>the counter.</em></h2><p>Healthcare feels better when information is clear and support is easy to reach. We are building a simpler way to connect with Mudamburi Pharmacy.</p></Reveal>
         <div className="care-grid">
           <Reveal className="care-card care-card-featured" delay={0.06}><div className="care-number">01 / PERSONAL SUPPORT</div><div className="care-icon"><Stethoscope size={23} /></div><h3>A real conversation.</h3><p>Start a private chat with the pharmacy team and keep your conversation in one place.</p><button className="arrow-action" onClick={openChat}>Start a conversation <ArrowUpRight size={17} /></button><div className="card-watermark"><MessageCircle /></div></Reveal>
           <Reveal className="care-card" delay={0.13}><div className="care-number">02 / MEDICINE CLARITY</div><div className="care-icon care-icon-soft"><Microscope size={22} /></div><h3>Understand your medicines.</h3><p>Explore medicine information, common side effects and useful questions to take to a pharmacist.</p><a className="arrow-action" href={sectionHref("assistant")}>Explore the guide <ArrowUpRight size={17} /></a></Reveal>
           <Reveal className="care-card" delay={0.2}><div className="care-number">03 / STAY INFORMED</div><div className="care-icon care-icon-gold"><Bell size={22} /></div><h3>Know what is happening.</h3><p>Find pharmacy announcements, helpful updates and the latest information shared by the team.</p><a className="arrow-action" href={sectionHref("updates")}>See latest updates <ArrowUpRight size={17} /></a></Reveal>
         </div>
-      </section>
+      </section>}
 
-      <section className="assistant-section section-pad" id="assistant">
+      {page === "medicine-guide" && <section className="assistant-section section-pad" id="assistant">
         <Reveal className="assistant-decoration"><div className="assistant-scene-glow" /><AssistantVideo /><span className="scene-caption">MEDICINE • SCIENCE • PRODUCTION</span></Reveal>
         <Reveal className="assistant-copy"><span className="eyebrow eyebrow-light">ASK. LEARN. FEEL INFORMED.</span><h2>Medicine questions deserve <em>thoughtful answers.</em></h2><p>Ask our AI pharmacy information assistant about how medicines work, medicine safety, common side effects and what to discuss with a pharmacist.</p><ul className="assistant-points"><li><CheckCircle2 size={17} /> Clear explanations, without unnecessary jargon</li><li><CheckCircle2 size={17} /> General information about medicine use and safety</li><li><CheckCircle2 size={17} /> Knows when to direct you to a human professional</li></ul><button className="button button-gold" onClick={() => setAssistantOpen(true)}>Ask the pharmacy assistant <ArrowUpRight size={17} /></button><small className="assistant-small">AI-generated information is not a diagnosis or prescription.</small></Reveal>
-      </section>
+      </section>}
 
-      <section className="updates-section section-pad" id="updates">
+      {page === "updates" && <section className="updates-section section-pad" id="updates">
         <Reveal className="section-topline"><div><span className="eyebrow">FROM THE PHARMACY</span><h2>News, notes & <em>good to know.</em></h2></div><span className="updates-side-note">Updates published by the pharmacy team</span></Reveal>
         {visibleNews.length ? <>
           <AnimatePresence mode="wait" initial={false}>
@@ -573,9 +586,9 @@ function App() {
             <span className="pagination-status">Page {safeNewsPage} of {newsPageCount}</span>
           </nav>}
         </> : <div className="empty-updates"><div className="empty-icon"><BookOpen size={23} /></div><div><strong>Updates will appear here.</strong><p>When the pharmacy team shares news, announcements, photos, videos or audio, you will find them in this space.</p></div></div>}
-      </section>
+      </section>}
 
-      <section className="hours-section section-pad" id="hours">
+      {page === "hours" && <section className="hours-section section-pad" id="hours">
         <div className="hours-card">
           <Reveal className="hours-intro"><span className="eyebrow eyebrow-light">PLAN YOUR VISIT</span><h2>Here when you <em>need us.</em></h2><p>Our published opening schedule is kept up to date by the pharmacy administrator.</p><div className="hours-contact-hint"><Clock3 size={17} /><span>Times are shown in Zimbabwe time (CAT).</span></div></Reveal>
           <Reveal className="hours-table" delay={0.12}>
@@ -584,12 +597,12 @@ function App() {
             {!hoursReady && <p className="hours-pending-note">The pharmacy team has not published confirmed hours yet. Please message the team before visiting.</p>}
           </Reveal>
         </div>
-      </section>
+      </section>}
 
-      <section className="closing-section section-pad">
+      {isHomePage && <section className="closing-section section-pad">
         <Reveal className="closing-inner"><span className="closing-mark"><HeartPulse size={24} /></span><span className="eyebrow">WE ARE HERE TO HELP</span><h2>A better care experience starts with <em>a conversation.</em></h2><p>Have a question about a medicine or need to speak with the pharmacy team? Start here.</p><div className="closing-actions"><button className="button button-primary" onClick={openChat}>Chat with the pharmacy <MessageCircle size={16} /></button><button className="button button-outline" onClick={() => setAssistantOpen(true)}>Ask the AI assistant <SparklesIcon size={16} /></button></div></Reveal>
-      </section>
-    </main>}
+      </section>}
+    </main> : page === "not-found" ? <main className="route-not-found"><section className="closing-section section-pad"><div className="closing-inner"><span className="eyebrow">PAGE NOT FOUND</span><h2>We could not find <em>that page.</em></h2><p>The page may have moved. Return to the pharmacy home page to continue.</p><a className="button button-primary" href="/">Back to home <ArrowRight size={16} /></a></div></section></main> : null}
 
     <footer className="site-footer"><div className="footer-main"><Brand light /><p>Thoughtful pharmacy care, clear medicine information and a simpler way to connect.</p><div className="footer-quick"><a href={sectionHref("care")}>Our care</a><a href={sectionHref("assistant")}>Medicine guide</a><a href={sectionHref("updates")}>Updates</a><a href={sectionHref("hours")}>Opening hours</a><a href="/contact">Contact us</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Mudamburi Pharmacy. All rights reserved.</span><span className="footer-disclaimer">AI information is educational and does not replace professional care.</span></div></footer>
 
