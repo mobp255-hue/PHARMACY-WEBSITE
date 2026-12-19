@@ -125,7 +125,7 @@ Add `mudamburipharmacy.co.zw` to your Cloudflare account as a zone. Once the zon
 
 - The customer profile stores **name and age**, along with an internal Google subject identifier. Google email is requested to identify the designated administrator but is not stored in the customer profile table.
 - Human chat messages are stored in D1. Voice recordings are stored as private ImageKit files. The website does not currently apply an automatic deletion schedule to chat history or voice recordings; customers can contact the pharmacy to request access, correction or deletion.
-- Assistant questions are sent to Cloudflare Workers AI. The website does not save assistant conversations as part of a customer account; the open browser panel holds the temporary conversation.
+- Assistant questions are sent to Cloudflare Workers AI. The website does not save assistant conversations as part of a customer account; the open browser panel holds the temporary conversation. A hashed visitor network identifier is used briefly by a Durable Object to enforce a 12-requests-per-minute limit and then expires.
 - Do not publish patient information, prescriptions or personal health records in public announcements.
 - The AI assistant provides general educational medicine information. It does not diagnose, prescribe, calculate personalised prescription doses or replace a pharmacist or clinician. Suspected overdose, severe allergic reaction, breathing difficulty or another emergency requires urgent medical care.
 - Before public launch, the pharmacy owner must verify the actual opening hours, the administrator's professional qualifications for clinical consultations, the Google OAuth configuration, the privacy notice and applicable Zimbabwean privacy/data-protection obligations.
