@@ -28,6 +28,40 @@ const defaultHours: DayHours[] = [
   "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
 ].map((day) => ({ day, open: null, close: null, closed: false }));
 
+function useAccessibleDialog<T extends HTMLElement>(onClose: () => void) {
+  const dialogRef = useRef<T>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const activeDialog = dialog;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const selector = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    const getFocusable = () => Array.from(activeDialog.querySelectorAll<HTMLElement>(selector))
+      .filter((element) => !element.closest("[hidden]") && element.getAttribute("aria-hidden") !== "true");
+    (getFocusable()[0] ?? activeDialog).focus();
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") { event.preventDefault(); closeRef.current(); return; }
+      if (event.key !== "Tab") return;
+      const items = getFocusable();
+      if (!items.length) { event.preventDefault(); activeDialog.focus(); return; }
+      const first = items[0], last = items[items.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault(); first.focus();
+      }
+    }
+    activeDialog.addEventListener("keydown", handleKeyDown);
+    return () => {
+      activeDialog.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, []);
+  return dialogRef;
+}
+
 function Brand({ light = false }: { light?: boolean }) {
   return <a className={"brand" + (light ? " brand-light" : "")} href="/" aria-label="Mudamburi Pharmacy home">
     <span className="brand-symbol" aria-hidden="true"><svg viewBox="0 0 48 48" width="30" height="30" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" fillRule="evenodd" clipRule="evenodd" d="M37.0137 8.99665C36.5522 8.73021 35.9628 8.87245 35.6737 9.32005L28.7745 20H32.6603L37.5725 10.4163C37.8155 9.94209 37.644 9.36059 37.1826 9.09415L37.0137 8.99665ZM34.9077 20L39.3523 11.3286C40.0815 9.90593 39.567 8.16141 38.1826 7.3621L38.0137 7.2646C36.6292 6.46529 34.8612 6.892 33.9937 8.23481L26.3934 20H8H6V22H7V25C7 30.7841 10.7775 35.6859 16 37.373V41C16 41.5523 16.4477 42 17 42H31C31.5523 42 32 41.5523 32 41V37.373C37.2222 35.6859 41 30.7841 41 25V22H42V20H40H34.9077ZM39 22H9V25C9 31.0751 13.9249 36 20 36H28C34.0751 36 39 31.0751 39 25V22ZM20 38H18V40H30V38H28H20Z"/></svg></span>
@@ -86,12 +120,13 @@ function Reveal({ children, className = "", delay = 0 }: { children: ReactNode; 
 }
 
 function AuthModal({ onClose }: { onClose: () => void }) {
+  const dialogRef = useAccessibleDialog<HTMLDivElement>(onClose);
   return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-    <motion.div className="auth-card modal-card" initial={{ opacity: 0, y: 20, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}>
+    <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="auth-dialog-title" tabIndex={-1} className="auth-card modal-card" initial={{ opacity: 0, y: 20, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}>
       <button className="icon-button close-button" onClick={onClose} aria-label="Close"><X size={20} /></button>
       <div className="auth-emblem"><LockKeyhole size={23} /></div>
       <p className="eyebrow">YOUR PRIVATE PHARMACY SPACE</p>
-      <h2>Care that remembers <em>you.</em></h2>
+      <h2 id="auth-dialog-title">Care that remembers <em>you.</em></h2>
       <p className="muted">Sign in to continue a personal conversation with the pharmacy team. We ask for your name and age only.</p>
       <a className="google-button" href="/api/auth/google"><GoogleMark /> Continue with Google <ArrowUpRight size={17} /></a>
       <p className="micro-copy">Google sign-in securely verifies your account. Your email is used to identify the pharmacy administrator.</p>
@@ -110,6 +145,7 @@ function GoogleMark() {
 }
 
 function ProfileModal({ user, onSaved, onClose }: { user: User; onSaved: (user: User) => void; onClose: () => void }) {
+  const dialogRef = useAccessibleDialog<HTMLFormElement>(onClose);
   const [name, setName] = useState(user.name);
   const [age, setAge] = useState(user.age ? String(user.age) : "");
   const [error, setError] = useState("");
@@ -124,10 +160,10 @@ function ProfileModal({ user, onSaved, onClose }: { user: User; onSaved: (user: 
     finally { setSaving(false); }
   }
   return <div className="modal-backdrop">
-    <motion.form className="modal-card profile-card" onSubmit={submit} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+    <motion.form ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title" tabIndex={-1} className="modal-card profile-card" onSubmit={submit} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
       <div className="auth-emblem"><UserRound size={24} /></div>
       <p className="eyebrow">ONE LAST STEP</p>
-      <h2>Make it <em>personal.</em></h2>
+      <h2 id="profile-dialog-title">Make it <em>personal.</em></h2>
       <p className="muted">Your Google profile supplied your name. Add your age to complete your account. We do not ask for an email, phone number or date of birth.</p>
       <label className="field-label">Your name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required autoComplete="name" /></label>
       <label className="field-label">Your age<input value={age} onChange={(e) => setAge(e.target.value)} type="number" min="13" max="120" required placeholder="Age in years" /></label>
@@ -139,6 +175,7 @@ function ProfileModal({ user, onSaved, onClose }: { user: User; onSaved: (user: 
 }
 
 function AssistantPanel({ onClose }: { onClose: () => void }) {
+  const dialogRef = useAccessibleDialog<HTMLElement>(onClose);
   const [messages, setMessages] = useState<Message[]>([
     { id: "welcome", userId: "assistant", role: "assistant", body: "Hello. I’m the Mudamburi Pharmacy information assistant. Ask me about how medicines work, common side effects, storage or what to discuss with a pharmacist.\n\nI can share general information, but I can’t diagnose or prescribe." }
   ]);
@@ -162,10 +199,10 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
       setMessages((old) => [...old, { id: crypto.randomUUID(), userId: "assistant", role: "assistant", body: e instanceof Error ? e.message : "I’m temporarily unavailable." }]);
     } finally { setBusy(false); }
   }
-  return <motion.aside className="side-panel" initial={{ x: 460 }} animate={{ x: 0 }} exit={{ x: 460 }} transition={{ type: "spring", damping: 30, stiffness: 250 }}>
-    <div className="panel-heading"><div className="panel-avatar ai-avatar"><SparklesIcon size={20} /></div><div><strong>Pharmacy knowledge assistant</strong><small><span className="online-dot" /> AI information support</small></div><button className="icon-button" onClick={onClose} aria-label="Close assistant"><X /></button></div>
+  return <motion.aside ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="assistant-dialog-title" tabIndex={-1} className="side-panel" initial={{ x: 460 }} animate={{ x: 0 }} exit={{ x: 460 }} transition={{ type: "spring", damping: 30, stiffness: 250 }}>
+    <div className="panel-heading"><div className="panel-avatar ai-avatar"><SparklesIcon size={20} /></div><div><strong id="assistant-dialog-title">Pharmacy knowledge assistant</strong><small><span className="online-dot" /> AI information support</small></div><button className="icon-button" onClick={onClose} aria-label="Close assistant"><X /></button></div>
     <div className="panel-disclaimer"><ShieldCheck size={15} /> General medicine information, not a diagnosis or prescription.</div>
-    <div className="conversation">
+    <div className="conversation" role="log" aria-label="Assistant conversation" aria-live="polite" aria-relevant="additions text">
       {messages.map((message) => <div key={message.id} className={"message-row " + (message.role === "user" ? "message-own" : "")}>
         {message.role !== "user" && <div className="mini-avatar"><SparklesIcon size={14} /></div>}
         <div className="message-bubble"><span className="message-author">{message.role === "user" ? "You" : "Mudamburi assistant"}</span><p>{message.body}</p></div>
@@ -174,7 +211,7 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
       <div ref={endRef} />
     </div>
     <form className="composer" onSubmit={send}>
-      <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask a medicine question…" rows={2} maxLength={2200} />
+      <textarea aria-label="Ask the pharmacy information assistant" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask a medicine question…" rows={2} maxLength={2200} />
       <button className="send-button" type="submit" disabled={busy || !draft.trim()} aria-label="Send question"><Send size={18} /></button>
     </form>
     <p className="panel-footnote">This assistant conversation is temporary and is cleared when you close this panel. Your questions are sent to Cloudflare Workers AI to generate replies. A hashed network identifier is used briefly to limit abuse of this service. Do not share ID numbers, payment details or sensitive personal health information.</p>
@@ -184,6 +221,7 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
 function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = false }: {
   user: User | null; onClose: () => void; threadId?: string; adminMode?: boolean; inline?: boolean;
 }) {
+  const dialogRef = useAccessibleDialog<HTMLDivElement>(onClose);
   const [activeId, setActiveId] = useState(threadId ?? "");
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -294,13 +332,13 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
       setError("Your message could not be sent. It is still here; please try again.");
     }
   }
-  if (!user) return <div className={inline ? "inline-chat-empty" : "side-panel"}><div className="panel-heading"><strong>Private pharmacist chat</strong><button className="icon-button" onClick={onClose}><X /></button></div><div className="empty-chat"><MessageCircle size={32} /><h3>Sign in to begin</h3><p>Your personal conversation is available after secure Google sign-in.</p></div></div>;
+  if (!user) return <div ref={inline ? undefined : dialogRef} role={inline ? undefined : "dialog"} aria-modal={inline ? undefined : true} aria-labelledby={inline ? undefined : "chat-dialog-title"} tabIndex={inline ? undefined : -1} className={inline ? "inline-chat-empty" : "side-panel"}><div className="panel-heading"><strong id="chat-dialog-title">Private pharmacist chat</strong><button className="icon-button" onClick={onClose}><X /></button></div><div className="empty-chat"><MessageCircle size={32} /><h3>Sign in to begin</h3><p>Your personal conversation is available after secure Google sign-in.</p></div></div>;
   if (user.age === null) return <div className={inline ? "inline-chat-empty" : "side-panel"}><div className="empty-chat"><UserRound size={32} /><h3>Complete your profile</h3><p>Add your age before starting a private consultation.</p></div></div>;
   const shellClass = inline ? "inline-chat" : "side-panel";
-  return <div className={shellClass}>
-    <div className="panel-heading"><div className="panel-avatar"><Stethoscope size={19} /></div><div><strong>{adminMode ? "Customer conversation" : "Pharmacy team chat"}</strong><small><span className="online-dot" /> {status}</small></div>{!inline && <button className="icon-button" onClick={onClose} aria-label="Close chat"><X /></button>}</div>
+  return <div ref={inline ? undefined : dialogRef} role={inline ? undefined : "dialog"} aria-modal={inline ? undefined : true} aria-labelledby={inline ? undefined : "chat-dialog-title"} tabIndex={inline ? undefined : -1} className={shellClass}>
+    <div className="panel-heading"><div className="panel-avatar"><Stethoscope size={19} /></div><div><strong id="chat-dialog-title">{adminMode ? "Customer conversation" : "Pharmacy team chat"}</strong><small><span className="online-dot" /> {status}</small></div>{!inline && <button className="icon-button" onClick={onClose} aria-label="Close chat"><X /></button>}</div>
     <div className="human-chat-note"><Headphones size={16} /> {adminMode ? "Reply as the pharmacy administrator." : "Messages are saved to your account so the conversation can continue. A member of the pharmacy team will reply here; availability depends on staff hours."}</div>
-    <div className="conversation">
+    <div className="conversation" role="log" aria-label="Private pharmacy chat messages" aria-live="polite" aria-relevant="additions text">
       {!messages.length && <div className="chat-intro"><div className="chat-intro-icon"><MessageCircle /></div><strong>Your conversation starts here.</strong><p>Tell the team what you need help with. Please avoid sharing ID numbers or payment information.</p></div>}
       {messages.map((message) => <div key={message.id} className={"message-row " + (message.userId === user.id ? "message-own" : "")}>
         <div className="message-bubble"><span className="message-author">{message.userId === user.id ? "You" : message.role === "admin" ? "Pharmacy team" : "Customer"}</span>{(() => {
@@ -316,7 +354,7 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
     </div>
     <ChatMediaControls socketRef={socketRef} threadId={activeId || threadId || ""} disabled={status !== "Connected · Messages are private" || !activeId} />
     <form className="composer" onSubmit={send}>
-      <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a message…" rows={2} maxLength={1800} disabled={sendingMessage} />
+      <textarea aria-label="Write a private message to the pharmacy team" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a message…" rows={2} maxLength={1800} disabled={sendingMessage} />
       <button className="send-button" type="submit" disabled={!draft.trim() || sendingMessage || status !== "Connected · Messages are private"} aria-label="Send message"><Send size={18} /></button>
     </form>
   </div>;
@@ -325,6 +363,7 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
 function AdminPanel({ user, posts, hours, onClose, onRefresh }: {
   user: User; posts: Post[]; hours: DayHours[]; onClose: () => void; onRefresh: () => Promise<void>;
 }) {
+  const dialogRef = useAccessibleDialog<HTMLDivElement>(onClose);
   const [tab, setTab] = useState<"overview" | "hours" | "publish" | "chats">("overview");
   const [workingHours, setWorkingHours] = useState<DayHours[]>(hours.length === 7 ? hours : defaultHours);
   const [title, setTitle] = useState("");
@@ -377,13 +416,13 @@ function AdminPanel({ user, posts, hours, onClose, onRefresh }: {
     catch (e) { setNotice(e instanceof Error ? e.message : "Could not remove the post."); }
   }
   return <div className="modal-backdrop admin-backdrop">
-    <motion.div className="admin-modal" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="admin-topbar"><div><p className="eyebrow">MUDAMBURI PHARMACY</p><h2>Control <em>room.</em></h2><span className="admin-user"><ShieldCheck size={14} /> Sole administrator · {user.name}</span></div><button className="icon-button" onClick={onClose}><X /></button></div>
-      <div className="admin-tabs">
+    <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="admin-dialog-title" tabIndex={-1} className="admin-modal" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+      <div className="admin-topbar"><div><p className="eyebrow">MUDAMBURI PHARMACY</p><h2 id="admin-dialog-title">Control <em>room.</em></h2><span className="admin-user"><ShieldCheck size={14} /> Sole administrator · {user.name}</span></div><button className="icon-button" onClick={onClose} aria-label="Close administrator dashboard"><X /></button></div>
+      <div className="admin-tabs" role="group" aria-label="Administrator dashboard sections">
         {([["overview","Overview"],["hours","Opening hours"],["publish","News & notices"],["chats","Live consultations"]] as const).map(([key,label]) =>
-          <button key={key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{label}</button>)}
+          <button type="button" key={key} className={tab === key ? "active" : ""} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
       </div>
-      {notice && <div className="admin-notice"><CheckCircle2 size={16} /> {notice}</div>}
+      {notice && <div className="admin-notice" role="status" aria-live="polite"><CheckCircle2 size={16} /> {notice}</div>}
       <div className="admin-content">
         {tab === "overview" && <div className="admin-overview">
           <div className="admin-stat"><span>Published updates</span><strong>{posts.length}</strong><small>News and announcements</small></div>
@@ -445,7 +484,7 @@ function ContactPage() {
     { quote: "Small healthy choices, made consistently, can make a meaningful difference.", note: "Build habits that support your everyday health." },
     { quote: "When it comes to your health, asking questions is a strength.", note: "Speak with a qualified healthcare professional when you need guidance." },
   ];
-  return <main className="contact-page">
+  return <main id="main-content" className="contact-page">
     <section className="contact-hero">
             <span className="eyebrow">YOUR HEALTH, OUR PRIORITY</span>
       <h1>We’re here for <em>your wellbeing.</em></h1>
@@ -502,7 +541,7 @@ function ContactPage() {
 }
 
 function PrivacyPage() {
-  return <main className="contact-page privacy-page">
+  return <main id="main-content" className="contact-page privacy-page">
     <section className="contact-hero">
       <span className="eyebrow">YOUR INFORMATION</span>
       <h1>Privacy, with <em>clarity.</em></h1>
@@ -651,10 +690,11 @@ function App() {
   } as Record<string, string>)[id] ?? "/";
 
   return <div className="site-shell" id="top">
+    <a className="skip-link" href="#main-content">Skip to main content</a>
     <div className="announcement-strip"><span className="strip-dot" />Thoughtful care. Clear answers. A healthier everyday.</div>
     <header className="site-header">
       <Brand />
-      <nav className={"main-nav " + (mobileMenu ? "nav-open" : "")}>
+      <nav id="primary-navigation" aria-label="Primary navigation" className={"main-nav " + (mobileMenu ? "nav-open" : "")}>
         <a href={sectionHref("care")} onClick={() => setMobileMenu(false)} aria-current={page === "care" ? "page" : undefined}>Our care</a>
         <a href={sectionHref("assistant")} onClick={() => setMobileMenu(false)} aria-current={page === "medicine-guide" ? "page" : undefined}>Medicine guide</a>
         <a href={sectionHref("updates")} onClick={() => setMobileMenu(false)} aria-current={page === "updates" ? "page" : undefined}>Updates</a>
@@ -666,10 +706,10 @@ function App() {
           : <button className="button button-outline header-signin" onClick={() => setAuthOpen(true)}>Sign in <ArrowUpRight size={15} /></button>}
         <button className="button button-primary header-chat" onClick={openChat}>Talk to our team <MessageCircle size={16} /></button>
       </div>
-      <button className="mobile-menu-button" onClick={() => setMobileMenu((v) => !v)} aria-label="Toggle navigation">{mobileMenu ? <X /> : <Menu />}</button>
+      <button className="mobile-menu-button" type="button" aria-controls="primary-navigation" aria-expanded={mobileMenu} onClick={() => setMobileMenu((v) => !v)} aria-label={mobileMenu ? "Close navigation menu" : "Open navigation menu"}>{mobileMenu ? <X /> : <Menu />}</button>
     </header>
 
-    {isContactPage ? <ContactPage /> : isPrivacyPage ? <PrivacyPage /> : page === "not-found" ? <main className="route-not-found"><section className="closing-section section-pad"><div className="closing-inner"><span className="eyebrow">PAGE NOT FOUND</span><h2>We could not find <em>that page.</em></h2><p>The page may have moved. Return to the pharmacy home page to continue.</p><a className="button button-primary" href="/">Back to home <ArrowRight size={16} /></a></div></section></main> : <main>
+    {isContactPage ? <ContactPage /> : isPrivacyPage ? <PrivacyPage /> : page === "not-found" ? <main id="main-content" className="route-not-found"><section className="closing-section section-pad"><div className="closing-inner"><span className="eyebrow">PAGE NOT FOUND</span><h2>We could not find <em>that page.</em></h2><p>The page may have moved. Return to the pharmacy home page to continue.</p><a className="button button-primary" href="/">Back to home <ArrowRight size={16} /></a></div></section></main> : <main id="main-content">
       {isHomePage && <><section className="hero-section">
         <LandingVideo />
         <div className="hero-video-overlay" />
@@ -753,11 +793,11 @@ function App() {
     <div className="floating-actions"><button className="float-assistant" onClick={() => setAssistantOpen(true)} aria-label="Open AI pharmacy assistant"><SparklesIcon size={20} /></button><button className="float-chat" onClick={openChat} aria-label="Open pharmacy live chat"><MessageCircle size={21} /><span>Chat</span></button></div>
 
     <AnimatePresence>{authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}</AnimatePresence>
-    <AnimatePresence>{assistantOpen && <><div className="panel-scrim" onClick={() => setAssistantOpen(false)} /><AssistantPanel onClose={() => setAssistantOpen(false)} /></>}</AnimatePresence>
-    <AnimatePresence>{chatOpen && <><div className="panel-scrim" onClick={() => setChatOpen(false)} /><LiveChatPanel user={user} onClose={() => setChatOpen(false)} /></>}</AnimatePresence>
+    <AnimatePresence>{assistantOpen && <><div className="panel-scrim" aria-hidden="true" onClick={() => setAssistantOpen(false)} /><AssistantPanel onClose={() => setAssistantOpen(false)} /></>}</AnimatePresence>
+    <AnimatePresence>{chatOpen && <><div className="panel-scrim" aria-hidden="true" onClick={() => setChatOpen(false)} /><LiveChatPanel user={user} onClose={() => setChatOpen(false)} /></>}</AnimatePresence>
     <AnimatePresence>{profileOpen && user && user.age === null && <ProfileModal user={user} onSaved={setUser} onClose={() => setProfileOpen(false)} />}</AnimatePresence>
     <AnimatePresence>{adminOpen && user?.isAdmin && <AdminPanel user={user} posts={posts} hours={hours} onClose={() => setAdminOpen(false)} onRefresh={refreshContent} />}</AnimatePresence>
-    {notice && <motion.div className="toast-notice" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}><CheckCircle2 size={17} />{notice}<button onClick={() => setNotice("")}><X size={15} /></button></motion.div>}
+    {notice && <motion.div className="toast-notice" role="status" aria-live="polite" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}><CheckCircle2 size={17} />{notice}<button onClick={() => setNotice("")}><X size={15} /></button></motion.div>}
     {loading && <div className="page-loader"><div className="loader-mark"><Plus /></div><span>Preparing a little more care…</span></div>}
   </div>;
 }
