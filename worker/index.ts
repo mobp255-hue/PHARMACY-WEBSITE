@@ -513,12 +513,18 @@ async function handleAdminChats(request: Request, env: Env): Promise<Response> {
 async function handleUpdateHours(request: Request, env: Env): Promise<Response> {
   const admin = await requireAdmin(request, env);
   if (admin instanceof Response) return admin;
-  const body = await request.json() as { hours?: Array<{ day: string; open: string | null; close: string | null; closed: boolean }> };
+  let body: { hours?: Array<{ day: string; open: string | null; close: string | null; closed: boolean }> };
+  try { body = await request.json() as typeof body; }
+  catch { return json({ error: "Invalid opening-hours request." }, 400); }
   if (!Array.isArray(body.hours) || body.hours.length !== 7) return json({ error: "Please provide all seven days." }, 400);
+  const expectedDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const validTime = (value: unknown) => value === null || (typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value));
-  for (const day of body.hours) {
-    if (typeof day.day !== "string" || !validTime(day.open) || !validTime(day.close) || typeof day.closed !== "boolean") {
-      return json({ error: "One or more opening-hour entries are invalid." }, 400);
+  for (const [index, day] of body.hours.entries()) {
+    if (day.day !== expectedDays[index] || !validTime(day.open) || !validTime(day.close) || typeof day.closed !== "boolean") {
+      return json({ error: "One or more opening-hour entries are invalid or out of order." }, 400);
+    }
+    if (day.closed && (day.open !== null || day.close !== null)) {
+      return json({ error: "Closed days must not include opening or closing times." }, 400);
     }
     if (!day.closed && (!day.open || !day.close || day.close <= day.open)) return json({ error: "Closing time must be later than opening time." }, 400);
   }
