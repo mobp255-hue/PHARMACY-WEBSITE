@@ -513,8 +513,48 @@ function discoveryResponse(path: string, method: string): Response | null {
       info: { title: "Mudamburi Pharmacy Public API", version: "1.0.0", description: API_DESCRIPTION.description },
       servers: [{ url: "https://mudamburipharmacy.co.zw" }],
       paths: {
-        "/api/health": { get: { summary: "Check service health", responses: { "200": { description: "Service is available", content: { "application/json": { schema: { type: "object", properties: { ok: { type: "boolean" }, service: { type: "string" } } } } } } } },
-        "/api/public/content": { get: { summary: "Get published opening hours and pharmacy updates", responses: { "200": { description: "Public pharmacy content", content: { "application/json": { schema: { type: "object", properties: { hours: { type: "array", items: { type: "object" } }, posts: { type: "array", items: { type: "object" } } } } } } } } }
+        "/api/health": {
+          get: {
+            summary: "Check service health",
+            responses: {
+              "200": {
+                description: "Service is available",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        ok: { type: "boolean" },
+                        service: { type: "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/public/content": {
+          get: {
+            summary: "Get published opening hours and pharmacy updates",
+            responses: {
+              "200": {
+                description: "Public pharmacy content",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        hours: { type: "array", items: { type: "object" } },
+                        posts: { type: "array", items: { type: "object" } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     };
     return new Response(method === "HEAD" ? null : JSON.stringify(body), { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });
