@@ -433,8 +433,12 @@ async function handleChatUpload(request: Request, env: Env): Promise<Response> {
   const allowed = new Set(["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav"]);
   if (!allowed.has(file.type)) return json({ error: "Unsupported voice format. Please use a supported browser." }, 415);
   if (!Number.isInteger(duration) || duration < 1 || duration > 60) return json({ error: "Voice messages are limited to 60 seconds." }, 400);
+  const extension = file.type === "audio/ogg" ? ".ogg"
+    : file.type === "audio/mp4" ? ".m4a"
+    : file.type === "audio/mpeg" ? ".mp3"
+    : file.type === "audio/wav" ? ".wav" : ".webm";
   const upload = new FormData();
-  upload.append("file", file, "voice-" + crypto.randomUUID() + (file.type === "audio/ogg" ? ".ogg" : ".webm"));
+  upload.append("file", file, "voice-" + crypto.randomUUID() + extension);
   upload.append("fileName", "voice-" + crypto.randomUUID());
   upload.append("folder", "/mudamburi-pharmacy/private-chat/" + threadId);
   upload.append("isPrivateFile", "true");
@@ -783,6 +787,14 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
+      const incomingUrl = new URL(request.url);
+      if (incomingUrl.hostname === "www.mudamburipharmacy.co.zw") {
+        incomingUrl.hostname = "mudamburipharmacy.co.zw";
+        return new Response(null, {
+          status: 308,
+          headers: { location: incomingUrl.toString(), "cache-control": "public, max-age=3600" }
+        });
+      }
       const response = await route(request, env, ctx);
       const url = new URL(request.url);
       if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
