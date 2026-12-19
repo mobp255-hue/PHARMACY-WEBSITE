@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from "lucide-react";
+import { Mic, MicOff, Phone, PhoneOff, Video } from "lucide-react";
 
 type Signal = { kind: "offer" | "answer" | "candidate" | "hangup"; media?: "audio" | "video"; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
 type Props = { socketRef: MutableRefObject<WebSocket | null>; threadId: string; disabled?: boolean };
