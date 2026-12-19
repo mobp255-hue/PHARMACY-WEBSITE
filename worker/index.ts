@@ -387,30 +387,57 @@ async function handleUpdateHours(request: Request, env: Env): Promise<Response> 
   return json({ ok: true });
 }
 
-async function handleUploadAuth(request: Request, env: Env): Promise<Response> {
+async function handleMediaUpload(request: Request, env: Env): Promise<Response> {
   const admin = await requireAdmin(request, env);
   if (admin instanceof Response) return admin;
-  if (!env.IMAGEKIT_PRIVATE_KEY || !env.IMAGEKIT_PUBLIC_KEY || !env.IMAGEKIT_URL_ENDPOINT) {
-    return json({ error: "Image uploads are not configured yet. Please contact the site administrator." }, 503);
+  const privateKey = env.IMAGEKIT_PRIVATE_KEY?.trim();
+  if (!privateKey || !env.IMAGEKIT_PUBLIC_KEY?.trim() || !env.IMAGEKIT_URL_ENDPOINT?.trim()) {
+    return json({ error: "Image uploads are not configured. Check the ImageKit API keys and URL endpoint in Cloudflare." }, 503);
   }
-  const token = crypto.randomUUID();
-  const expire = Math.floor(Date.now() / 1000) + 5 * 60;
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(env.IMAGEKIT_PRIVATE_KEY),
-    { name: "HMAC", hash: "SHA-1" },
-    false,
-    ["sign"]
-  );
-  const signed = await crypto.subtle.sign("HMAC", key, toArrayBuffer(encoder.encode(token + expire)));
-  const signature = Array.from(new Uint8Array(signed), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return json({
-    token,
-    expire,
-    signature,
-    publicKey: env.IMAGEKIT_PUBLIC_KEY,
-    folder: "/mudamburi-pharmacy/posts"
-  });
+
+  let incoming: FormData;
+  try { incoming = await request.formData(); }
+  catch { return json({ error: "The upload form could not be read. Please choose the file again." }, 400); }
+  const file = incoming.get("file");
+  if (!(file instanceof File) || !file.size) return json({ error: "Choose an image, video or audio file to upload." }, 400);
+  const isVideo = file.type.startsWith("video/");
+  const maxBytes = (isVideo ? 90 : 24) * 1024 * 1024;
+  if (file.size > maxBytes) {
+    return json({ error: isVideo ? "Videos must be 90 MB or smaller on this hosting plan." : "Images and audio files must be 24 MB or smaller." }, 413);
+  }
+  const allowed = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav"]);
+  if (!allowed.has(file.type)) return json({ error: "This file type is not supported. Use JPG, PNG, WebP, MP4, WebM, MP3, M4A, OGG or WAV." }, 415);
+
+  const upload = new FormData();
+  upload.append("file", file, file.name || "pharmacy-update");
+  upload.append("fileName", (file.name || "pharmacy-update").slice(0, 180));
+  upload.append("folder", "/mudamburi-pharmacy/posts");
+  upload.append("useUniqueFileName", "true");
+  upload.append("overwriteFile", "false");
+
+  let response: Response;
+  try {
+    response = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
+      method: "POST",
+      headers: { authorization: "Basic " + btoa(privateKey + ":") },
+      body: upload
+    });
+  } catch (error) {
+    console.error("ImageKit upload connection failed:", error);
+    return json({ error: "Could not connect to ImageKit. Please try again." }, 502);
+  }
+
+  const raw = await response.text();
+  let result: { fileId?: string; url?: string; message?: string; help?: string } = {};
+  try { result = JSON.parse(raw) as typeof result; } catch { /* handled below */ }
+  if (!response.ok || !result.fileId || !result.url) {
+    console.error("ImageKit upload rejected:", response.status, raw.slice(0, 1000));
+    const message = response.status === 401 || response.status === 403
+      ? "ImageKit rejected the server API key. Verify that IMAGEKIT_PRIVATE_KEY is the active private_ key from the same ImageKit account as the public key."
+      : (result.message || "ImageKit could not accept this file. Check the file size and account upload limits.");
+    return json({ error: message }, response.status === 401 || response.status === 403 ? 502 : 502);
+  }
+  return json({ fileId: result.fileId, url: result.url });
 }
 
 async function handleCreatePost(request: Request, env: Env): Promise<Response> {
@@ -447,6 +474,59 @@ async function handleDeletePost(request: Request, env: Env, id: string): Promise
   }
   await env.DB.prepare("DELETE FROM news_posts WHERE id = ?").bind(id).run();
   return json({ ok: true });
+}
+
+const API_CATALOG = "/.well-known/api-catalog";
+const API_DESCRIPTION = {
+  name: "Mudamburi Pharmacy public API",
+  description: "Read-only public information endpoints for Mudamburi Pharmacy in Chivi, Zimbabwe.",
+  version: "1.0.0",
+  documentation: "/api-docs",
+  specification: "/openapi.json",
+  endpoints: [
+    { path: "/api/health", method: "GET", purpose: "Service health status", authentication: "none" },
+    { path: "/api/public/content", method: "GET", purpose: "Published pharmacy opening hours and public news", authentication: "none" }
+  ]
+};
+
+function discoveryResponse(path: string, method: string): Response | null {
+  if (path === API_CATALOG && (method === "GET" || method === "HEAD")) {
+    const headers = new Headers({
+      "content-type": "application/linkset+json; profile=\"https://www.rfc-editor.org/info/rfc9727\"",
+      "cache-control": "public, max-age=300",
+      "link": '</.well-known/api-catalog>; rel="api-catalog"'
+    });
+    const body = JSON.stringify({
+      linkset: [{
+        anchor: "https://mudamburipharmacy.co.zw/",
+        item: [
+          { href: "https://mudamburipharmacy.co.zw/api/health", title: "Service health", type: "application/json" },
+          { href: "https://mudamburipharmacy.co.zw/api/public/content", title: "Published pharmacy content", type: "application/json" }
+        ]
+      }]
+    });
+    return new Response(method === "HEAD" ? null : body, { status: 200, headers });
+  }
+  if (path === "/openapi.json" && (method === "GET" || method === "HEAD")) {
+    const body = {
+      openapi: "3.1.0",
+      info: { title: "Mudamburi Pharmacy Public API", version: "1.0.0", description: API_DESCRIPTION.description },
+      servers: [{ url: "https://mudamburipharmacy.co.zw" }],
+      paths: {
+        "/api/health": { get: { summary: "Check service health", responses: { "200": { description: "Service is available", content: { "application/json": { schema: { type: "object", properties: { ok: { type: "boolean" }, service: { type: "string" } } } } } } } },
+        "/api/public/content": { get: { summary: "Get published opening hours and pharmacy updates", responses: { "200": { description: "Public pharmacy content", content: { "application/json": { schema: { type: "object", properties: { hours: { type: "array", items: { type: "object" } }, posts: { type: "array", items: { type: "object" } } } } } } } } }
+      }
+    };
+    return new Response(method === "HEAD" ? null : JSON.stringify(body), { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });
+  }
+  if (path === "/site-description.json" && (method === "GET" || method === "HEAD")) {
+    return new Response(method === "HEAD" ? null : JSON.stringify(API_DESCRIPTION), { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });
+  }
+  if (path === "/api-docs" && (method === "GET" || method === "HEAD")) {
+    const body = "# Mudamburi Pharmacy API\\n\\nRead-only public endpoints:\\n\\n- GET /api/health — service health.\\n- GET /api/public/content — published opening hours and pharmacy news.\\n\\nThe API catalog is available at /.well-known/api-catalog and the OpenAPI description at /openapi.json. No authentication is required for these two public endpoints.\\n";
+    return new Response(method === "HEAD" ? null : body, { status: 200, headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "public, max-age=300" } });
+  }
+  return null;
 }
 
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -521,7 +601,17 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
-      return await route(request, env, ctx);
+      const response = await route(request, env, ctx);
+      const url = new URL(request.url);
+      if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
+        const headers = new Headers(response.headers);
+        headers.append("Link", '</.well-known/api-catalog>; rel="api-catalog"');
+        headers.append("Link", '</openapi.json>; rel="service-desc"');
+        headers.append("Link", '</api-docs>; rel="service-doc"');
+        headers.append("Link", '</site-description.json>; rel="describedby"');
+        return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+      }
+      return response;
     } catch (error) {
       console.error("Mudamburi request failed:", error);
       return json({ error: "Something went wrong. Please try again." }, 500);
