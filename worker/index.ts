@@ -784,6 +784,17 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (path === "/api/admin/chats" && method === "GET") return handleAdminChats(request, env);
 
   if (path.startsWith("/api/")) return json({ error: "API route not found." }, 404);
+
+  const publicPages = new Set(["/", "/care", "/medicine-guide", "/updates", "/hours", "/contact", "/privacy"]);
+  const isPageRequest = method === "GET" || method === "HEAD";
+  const looksLikeAsset = /\.[^/]+$/.test(path);
+  if (isPageRequest && !publicPages.has(path) && !looksLikeAsset) {
+    const rootUrl = new URL("/", url);
+    const appResponse = await env.ASSETS.fetch(new Request(rootUrl, request));
+    const headers = new Headers(appResponse.headers);
+    headers.set("cache-control", "no-store");
+    return new Response(appResponse.body, { status: 404, statusText: "Not Found", headers });
+  }
   return env.ASSETS.fetch(request);
 }
 
