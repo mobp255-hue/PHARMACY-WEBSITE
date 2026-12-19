@@ -117,6 +117,18 @@ The repository includes a GitHub Actions workflow that runs the TypeScript check
 
 The workflow verifies the token type and active status, then checks access to the configured account before running `cf deploy`. It does not print the token. **Do not apply Client IP Address Filtering to the deployment token unless you can reliably allow GitHub's hosted runner egress addresses**; those addresses are not fixed, and Cloudflare will reject deployment requests when the runner IP is outside the token's allow-list. The token verification endpoint does not apply IP filtering, so a token can verify as active while other API requests are blocked. When either deployment secret is absent, CI still checks and builds the site but skips deployment. GitHub Actions secrets are the secure deployment handoff: the workflow writes them to a temporary, permission-restricted file and Cloudflare installs them as Worker secrets. Never put secret values in source files or frontend code.
 
+## Cloudflare Workers Builds preview command
+
+This repository uses Cloudflare Vite plugin v2, `cloudflare.config.ts` and the `cf` CLI. For every Cloudflare Worker connected to this repository, set **Settings → Build → Preview command** to:
+
+```sh
+npx cf previews deploy
+```
+
+Do not use the default `npx wrangler preview` command for this project, and do not add a separate `wrangler.jsonc` just to configure Previews. Vite plugin v2 reads `cloudflare.config.ts`; Wrangler configuration files are not used by this project. The Preview command is a Workers Builds setting stored in Cloudflare, not in this repository. Save the setting for each connected Worker so pull request Preview builds use the supported `cf` CLI.
+
+The production Deploy command and the GitHub Actions production workflow are separate settings and should remain unchanged.
+
 ## Custom domain
 
 Add `mudamburipharmacy.co.zw` to your Cloudflare account as a zone. Once the zone is active, attach it to the `mudamburi-pharmacy` Worker using the Worker Custom Domains settings. If the domain is currently registered through another registrar, update its nameservers to the values Cloudflare provides. The custom domain must be active before using it as the Google OAuth redirect URI.
