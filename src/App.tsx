@@ -276,9 +276,9 @@ function AdminPanel({ user, posts, hours, onClose, onRefresh }: {
       let uploaded: { key: string; mediaType: string } | null = null;
       if (media) {
         const isVideo = media.type.startsWith("video/");
-        const maxUploadBytes = (isVideo ? 100 : 24) * 1024 * 1024;
+        const maxUploadBytes = (isVideo ? 90 : 24) * 1024 * 1024;
         if (media.size > maxUploadBytes) {
-          throw new Error(isVideo ? "Videos must be 100 MB or smaller on the current media plan." : "Images and audio files must be 24 MB or smaller on the current media plan.");
+          throw new Error(isVideo ? "Videos must be 90 MB or smaller on the current hosting plan." : "Images and audio files must be 24 MB or smaller on the current media plan.");
         }
         const form = new FormData();
         form.append("file", media);
@@ -337,7 +337,7 @@ function AdminPanel({ user, posts, hours, onClose, onRefresh }: {
             <label className="field-label">Post type<select value={kind} onChange={(e) => setKind(e.target.value as "news" | "announcement")}><option value="news">News</option><option value="announcement">Announcement</option></select></label>
             <label className="field-label">Headline<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required placeholder="Write a clear headline" /></label>
             <label className="field-label">Message<textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5} maxLength={5000} placeholder="Share the details…" /></label>
-            <label className="upload-zone"><Upload size={21} /><span>{media ? media.name : "Add media (optional)"}</span><small>JPG, PNG, WebP, MP4, WebM, MP3, M4A, OGG or WAV · images/audio max 24 MB, videos max 100 MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,audio/wav" onChange={(e) => setMedia(e.target.files?.[0] ?? null)} /></label>
+            <label className="upload-zone"><Upload size={21} /><span>{media ? media.name : "Add media (optional)"}</span><small>JPG, PNG, WebP, MP4, WebM, MP3, M4A, OGG or WAV · images/audio max 24 MB, videos max 90 MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,audio/wav" onChange={(e) => setMedia(e.target.files?.[0] ?? null)} /></label>
             <button className="button button-primary" type="submit" disabled={saving}>{saving ? "Publishing…" : "Publish to website"} <ArrowUpRight size={16} /></button>
           </form>
           <div className="published-list"><h4>Recent posts</h4>{posts.length ? posts.map((post) => <div className="published-item" key={post.id}><div><strong>{post.title}</strong><small>{post.kind === "news" ? "News" : "Announcement"}</small></div><button className="icon-button danger-icon" onClick={() => removePost(post.id)} aria-label={"Delete "+post.title}><Trash2 size={16} /></button></div>) : <p className="muted">No posts published yet.</p>}</div>
