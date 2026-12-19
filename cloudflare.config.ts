@@ -26,6 +26,7 @@ export default defineConfig({
     },
     exports: {
       ChatRoom: exports.durableObject({ storage: "sqlite" }),
+      AiRateLimiter: exports.durableObject({ storage: "sqlite" }),
     },
     observability: { enabled: true },
   },
