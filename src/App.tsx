@@ -521,7 +521,7 @@ function App() {
       <button className="mobile-menu-button" onClick={() => setMobileMenu((v) => !v)} aria-label="Toggle navigation">{mobileMenu ? <X /> : <Menu />}</button>
     </header>
 
-    {isContactPage ? <ContactPage /> : <main>
+    {isContactPage ? <ContactPage /> : page === "not-found" ? <main className="route-not-found"><section className="closing-section section-pad"><div className="closing-inner"><span className="eyebrow">PAGE NOT FOUND</span><h2>We could not find <em>that page.</em></h2><p>The page may have moved. Return to the pharmacy home page to continue.</p><a className="button button-primary" href="/">Back to home <ArrowRight size={16} /></a></div></section></main> : <main>
       {isHomePage && <><section className="hero-section">
         <LandingVideo />
         <div className="hero-video-overlay" />
@@ -598,7 +598,7 @@ function App() {
       {isHomePage && <section className="closing-section section-pad">
         <Reveal className="closing-inner"><span className="closing-mark"><HeartPulse size={24} /></span><span className="eyebrow">WE ARE HERE TO HELP</span><h2>A better care experience starts with <em>a conversation.</em></h2><p>Have a question about a medicine or need to speak with the pharmacy team? Start here.</p><div className="closing-actions"><button className="button button-primary" onClick={openChat}>Chat with the pharmacy <MessageCircle size={16} /></button><button className="button button-outline" onClick={() => setAssistantOpen(true)}>Ask the AI assistant <SparklesIcon size={16} /></button></div></Reveal>
       </section>}
-    </main> : page === "not-found" ? <main className="route-not-found"><section className="closing-section section-pad"><div className="closing-inner"><span className="eyebrow">PAGE NOT FOUND</span><h2>We could not find <em>that page.</em></h2><p>The page may have moved. Return to the pharmacy home page to continue.</p><a className="button button-primary" href="/">Back to home <ArrowRight size={16} /></a></div></section></main> : null}
+    </main>}
 
     <footer className="site-footer"><div className="footer-main"><Brand light /><p>Thoughtful pharmacy care, clear medicine information and a simpler way to connect.</p><div className="footer-quick"><a href={sectionHref("care")}>Our care</a><a href={sectionHref("assistant")}>Medicine guide</a><a href={sectionHref("updates")}>Updates</a><a href={sectionHref("hours")}>Opening hours</a><a href="/contact">Contact us</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Mudamburi Pharmacy. All rights reserved.</span><span className="footer-disclaimer">AI information is educational and does not replace professional care.</span></div></footer>
 
