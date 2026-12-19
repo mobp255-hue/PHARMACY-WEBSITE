@@ -7,10 +7,10 @@ A premium, responsive React website for Mudamburi Pharmacy, designed to run on C
 - **React + Vite** for the website and premium responsive user experience.
 - **Cloudflare Workers** for the website API and application runtime.
 - **Cloudflare D1** for customer profiles, news, announcements, opening hours and chat transcripts.
-- **ImageKit** for uploaded photographs, videos and audio, with server-generated upload signatures and Cloudflare Worker authorization.
+- **ImageKit** for uploaded photographs, videos and audio, with Worker-mediated uploads and short-lived signed playback links for private voice recordings.
 - **Cloudflare Durable Objects** for real-time pharmacist/customer chat.
 - **Cloudflare Workers AI** for the medicine information assistant.
-- **Google OpenID Connect** with the `openid profile` scopes only. Google email is not requested or stored.
+- **Google OpenID Connect** requests `openid profile email`; the verified email is checked transiently to recognize the designated administrator and is not stored in the customer profile table.
 
 There is no Supabase dependency. The current Cloudflare Vite plugin uses `cloudflare.config.ts` and the Cloudflare CLI (`cf`); `wrangler.jsonc` is intentionally not used.
 
@@ -21,9 +21,9 @@ There is no Supabase dependency. The current Cloudflare Vite plugin uses `cloudf
 - Public pharmacy news and announcements, including administrator-uploaded photos, videos and audio.
 - Public opening-hours section. The schedule is explicitly marked unconfirmed until the administrator publishes all seven days.
 - Google sign-in and sign-up.
-- Customer profile asks for **name and age only**. The app does not request or store a Google email address, phone number or date of birth.
+- Customer profile asks for **name and age only**. Google email is requested during sign-in only so the Worker can recognize the designated administrator; it is not stored in the customer profile table.
 - Private customer-to-pharmacy live chat with Durable Object WebSocket delivery and D1-persisted conversation history.
-- A pharmacy information AI assistant for general medicine and pharmaceutical questions.
+- A pharmacy information AI assistant for general medicine and pharmaceutical questions, with a per-IP rate limit and bounded request size.
 - One administrator account, enforced by a singleton D1 table. Only that account can publish, upload media, edit opening hours and reply to customer chats.
 
 ## Local development
@@ -82,10 +82,9 @@ Before the first deployment, add these four values as **GitHub Actions repositor
 - `GOOGLE_CLIENT_ID` — OAuth 2.0 Client ID for the Google Web application.
 - `GOOGLE_CLIENT_SECRET` — matching Google OAuth client secret.
 - `SESSION_SECRET` — a long random value, for example generated with `openssl rand -base64 48`.
-- `ADMIN_SETUP_TOKEN` — a separate long, private value that you will enter once when claiming the sole administrator account. Keep a copy in a password manager.
 - `IMAGEKIT_PRIVATE_KEY` — the private API key from ImageKit Developer options → API keys. Never place it in frontend code or commit it to GitHub.
 
-The deployment workflow checks that all five application secrets exist, writes them to a temporary, permission-restricted JSON file during the GitHub Actions run, and passes that file to `cf deploy --secrets-file`. The temporary file is removed automatically after deployment. Secret values are not committed to Git or printed in the workflow logs.
+The deployment workflow checks that all four application secrets exist, writes them to a temporary, permission-restricted JSON file during the GitHub Actions run, and passes that file to `cf deploy --secrets-file`. The temporary file is removed automatically after deployment. Secret values are not committed to Git or printed in the workflow logs.
 
 Keep the Cloudflare deployment credentials (`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`) in the same GitHub Actions secrets page. Do not put any of these values in source code, `.dev.vars.example`, or public website settings.
 
@@ -103,17 +102,11 @@ After the custom domain is attached, also add:
 https://mudamburipharmacy.co.zw/api/auth/google/callback
 ```
 
-The app requests `openid profile` only. It does not request the `email` or `phone` scope. It stores the stable Google subject identifier internally for sign-in, together with the user's profile name and age.
+The app requests `openid profile email`. The Worker checks the verified email transiently to identify `mudamburipharm23@gmail.com` as the administrator. The customer profile table stores the stable Google subject identifier, profile name and age; it does not store the email address.
 
-## Claim the single administrator account
+## Administrator access
 
-1. Deploy the website, apply the D1 migration and configure the Worker secrets.
-2. Sign in with the Google account that should own the pharmacy website.
-3. Complete the name and age profile.
-4. Open **Staff access** in the footer (or visit `/?adminSetup=1`).
-5. Enter the `ADMIN_SETUP_TOKEN` you configured in Cloudflare.
-
-The first valid claim becomes the sole administrator. The database enforces one administrator row, so another customer cannot claim a second admin account. Keep the setup token private; after the account is claimed, rotate it to a new random value.
+The verified Google account `mudamburipharm23@gmail.com` is recognized by the Worker as the designated administrator after Google sign-in. The administrator record is held in the singleton `admin_account` table, so only one account can be designated at a time. No setup-token page or `ADMIN_SETUP_TOKEN` secret is used by the current application. Keep access to the designated Google account secure.
 
 ## Automatic GitHub deployment
 
@@ -124,17 +117,40 @@ The repository includes a GitHub Actions workflow that runs the TypeScript check
 
 The workflow verifies the token type and active status, then checks access to the configured account before running `cf deploy`. It does not print the token. **Do not apply Client IP Address Filtering to the deployment token unless you can reliably allow GitHub's hosted runner egress addresses**; those addresses are not fixed, and Cloudflare will reject deployment requests when the runner IP is outside the token's allow-list. The token verification endpoint does not apply IP filtering, so a token can verify as active while other API requests are blocked. When either deployment secret is absent, CI still checks and builds the site but skips deployment. GitHub Actions secrets are the secure deployment handoff: the workflow writes them to a temporary, permission-restricted file and Cloudflare installs them as Worker secrets. Never put secret values in source files or frontend code.
 
+## Cloudflare Workers Builds configuration
+
+This repository's production Worker is **`mudamburi-pharmacy`**. It uses Cloudflare Vite plugin v2, `cloudflare.config.ts` and the `cf` CLI.
+
+In Cloudflare, open **Workers & Pages → mudamburi-pharmacy → Settings → Build** and confirm:
+
+| Setting | Value |
+|---|---|
+| Production branch | `main` |
+| Enable Preview Builds | On |
+| Build command | `npm run build` |
+| Deploy command | `npm run deploy` |
+| Preview command | `npx cf previews deploy` |
+
+The Deploy command uses `scripts/deploy.mjs` to pass runtime secrets securely and reuse the already-created Vite Build Output. The Preview command is separate: non-`main` branches should run Previews, not the production Deploy command.
+
+Configure any required Preview-only variables, secrets and bindings in Cloudflare's Preview settings. Do not expose production credentials or the production D1 database to untrusted Preview builds.
+
+Do not use the default `npx wrangler preview` command for this project, and do not add a `wrangler.jsonc` just to configure Previews. Vite plugin v2 reads `cloudflare.config.ts`; Wrangler configuration files are not used by this project. The Build, Deploy, Preview and branch-control settings are stored in Cloudflare Workers Builds, not in this repository.
+
+The repository configuration deliberately keeps the canonical Worker name as `mudamburi-pharmacy`. A second Worker named `pharmacy-website` that is connected to the same repository is a separate Cloudflare project; it cannot use this repository's canonical Worker configuration without a name/configuration conflict. Do not rename the production Worker or force-upload this configuration to that second Worker. If `pharmacy-website` is no longer serving a separate application, disconnect its Git integration rather than deleting the Worker or changing the production project's name.
+
 ## Custom domain
 
 Add `mudamburipharmacy.co.zw` to your Cloudflare account as a zone. Once the zone is active, attach it to the `mudamburi-pharmacy` Worker using the Worker Custom Domains settings. If the domain is currently registered through another registrar, update its nameservers to the values Cloudflare provides. The custom domain must be active before using it as the Google OAuth redirect URI.
 
 ## Privacy and clinical safety
 
-- Account profile data is limited to **name and age**. Google email is not requested or stored.
-- Live-chat messages are stored in D1 so customers and the administrator can continue their conversations. The interface tells customers not to send national ID numbers, payment details or unrelated sensitive information.
+- The customer profile stores **name and age**, along with an internal Google subject identifier. Google email is requested to identify the designated administrator but is not stored in the customer profile table.
+- Human chat messages are stored in D1. Voice recordings are stored as private ImageKit files. The website does not currently apply an automatic deletion schedule to chat history or voice recordings; customers can contact the pharmacy to request access, correction or deletion.
+- Assistant questions are sent to Cloudflare Workers AI. The website does not save assistant conversations as part of a customer account; the open browser panel holds the temporary conversation. A hashed visitor network identifier is used briefly by a Durable Object to enforce a 12-requests-per-minute limit and then expires.
 - Do not publish patient information, prescriptions or personal health records in public announcements.
 - The AI assistant provides general educational medicine information. It does not diagnose, prescribe, calculate personalised prescription doses or replace a pharmacist or clinician. Suspected overdose, severe allergic reaction, breathing difficulty or another emergency requires urgent medical care.
-- Before public launch, the pharmacy owner must verify the actual opening hours, the administrator's professional qualifications for clinical consultations, the Google OAuth configuration, the site's privacy notice and applicable Zimbabwean privacy/data-protection obligations.
+- Before public launch, the pharmacy owner must verify the actual opening hours, the administrator's professional qualifications for clinical consultations, the Google OAuth configuration, the privacy notice and applicable Zimbabwean privacy/data-protection obligations.
 
 ## Useful commands
 

@@ -14,7 +14,14 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordStreamRef = useRef<MediaStream | null>(null);
+  const recordTimerRef = useRef<number | null>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(false);
+  const discardRecordingRef = useRef(false);
   const recordStartedRef = useRef(0);
+  const threadIdRef = useRef(threadId);
+  threadIdRef.current = threadId;
   const peerRef = useRef<RTCPeerConnection | null>(null);
   const localRef = useRef<MediaStream | null>(null);
   const pendingOfferRef = useRef<Signal | null>(null);
@@ -64,23 +71,30 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
     return peer;
   }
 
-  async function getLocalMedia(media: "audio" | "video") {
+  async function getLocalMedia(media: "audio" | "video", expectedThreadId: string) {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser does not support microphone or camera access. Use the latest browser over HTTPS.");
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: media === "video" });
+    if (threadIdRef.current !== expectedThreadId) {
+      stream.getTracks().forEach((track) => track.stop());
+      throw new Error("The selected conversation changed. Please start the call again.");
+    }
     localRef.current = stream; setLocalStream(stream);
     return stream;
   }
 
   async function startCall(media: "audio" | "video") {
+    const expectedThreadId = threadId;
     setError("");
     try {
       const socket = socketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN) throw new Error("Connect to chat before starting a call.");
-      const stream = await getLocalMedia(media);
+      const stream = await getLocalMedia(media, expectedThreadId);
       const peer = makePeer(media);
       stream.getTracks().forEach((track) => peer.addTrack(track, stream));
       const offer = await peer.createOffer();
+      if (threadIdRef.current !== expectedThreadId) { closeCall(false); return; }
       await peer.setLocalDescription(offer);
+      if (threadIdRef.current !== expectedThreadId) { closeCall(false); return; }
       sendSignal({ kind: "offer", media, sdp: peer.localDescription ?? offer });
       setCallStatus("Calling pharmacy team… Waiting for acceptance");
     } catch (e) {
@@ -90,17 +104,22 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
   }
 
   async function acceptCall() {
+    const expectedThreadId = threadId;
     const offer = pendingOfferRef.current;
     if (!offer?.sdp || !offer.media) return;
     setError("");
     try {
-      const stream = await getLocalMedia(offer.media);
+      const stream = await getLocalMedia(offer.media, expectedThreadId);
       const peer = makePeer(offer.media);
       stream.getTracks().forEach((track) => peer.addTrack(track, stream));
       await peer.setRemoteDescription(offer.sdp);
+      if (threadIdRef.current !== expectedThreadId) { closeCall(false); return; }
       await flushCandidates(peer);
+      if (threadIdRef.current !== expectedThreadId) { closeCall(false); return; }
       const answer = await peer.createAnswer();
+      if (threadIdRef.current !== expectedThreadId) { closeCall(false); return; }
       await peer.setLocalDescription(answer);
+      if (threadIdRef.current !== expectedThreadId) { closeCall(false); return; }
       sendSignal({ kind: "answer", sdp: peer.localDescription ?? answer });
       pendingOfferRef.current = null; setIncoming(null); setCallStatus("Joining call…");
     } catch (e) {
@@ -143,41 +162,165 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
     if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
   }, [remoteStream, localStream]);
 
-  useEffect(() => () => closeCall(false), []);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      discardRecordingRef.current = true;
+      if (recordTimerRef.current !== null) {
+        window.clearTimeout(recordTimerRef.current);
+        recordTimerRef.current = null;
+      }
+      uploadAbortRef.current?.abort();
+      uploadAbortRef.current = null;
+      const recorder = recorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        try { recorder.stop(); } catch { /* The recorder may already be stopping. */ }
+      }
+      recorderRef.current = null;
+      recordStreamRef.current?.getTracks().forEach((track) => track.stop());
+      recordStreamRef.current = null;
+      peerRef.current?.close();
+      peerRef.current = null;
+      localRef.current?.getTracks().forEach((track) => track.stop());
+      localRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      discardRecordingRef.current = true;
+      if (recordTimerRef.current !== null) {
+        window.clearTimeout(recordTimerRef.current);
+        recordTimerRef.current = null;
+      }
+      uploadAbortRef.current?.abort();
+      uploadAbortRef.current = null;
+      const recorder = recorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        try { recorder.stop(); } catch { /* The recorder may already be stopping. */ }
+      }
+      recorderRef.current = null;
+      recordStreamRef.current?.getTracks().forEach((track) => track.stop());
+      recordStreamRef.current = null;
+
+      if (mountedRef.current) {
+        closeCall(Boolean(peerRef.current || pendingOfferRef.current));
+        setRecording(false);
+        setUploading(false);
+      } else {
+        peerRef.current?.close();
+        peerRef.current = null;
+        localRef.current?.getTracks().forEach((track) => track.stop());
+        localRef.current = null;
+      }
+    };
+  }, [threadId]);
 
   async function toggleRecording() {
     setError("");
-    if (recording) { recorderRef.current?.stop(); setRecording(false); return; }
+    if (recording) {
+      if (recordTimerRef.current !== null) {
+        window.clearTimeout(recordTimerRef.current);
+        recordTimerRef.current = null;
+      }
+      const recorder = recorderRef.current;
+      if (recorder && recorder.state === "recording") recorder.stop();
+      if (mountedRef.current) setRecording(false);
+      return;
+    }
     try {
       if (!navigator.mediaDevices?.getUserMedia || !("MediaRecorder" in window)) throw new Error("Voice recording is not supported by this browser.");
+      const recordingThreadId = threadId;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current || threadIdRef.current !== recordingThreadId) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      recordStreamRef.current = stream;
       const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg"].find((type) => MediaRecorder.isTypeSupported(type)) || "";
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       const chunks: BlobPart[] = [];
+      let recordingFailed = false;
+      discardRecordingRef.current = false;
       recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
       recorder.onstop = async () => {
         stream.getTracks().forEach((track) => track.stop());
+        if (recordStreamRef.current === stream) recordStreamRef.current = null;
+        if (recorderRef.current === recorder) recorderRef.current = null;
+        if (recordTimerRef.current !== null) {
+          window.clearTimeout(recordTimerRef.current);
+          recordTimerRef.current = null;
+        }
+        if (!mountedRef.current || discardRecordingRef.current || recordingFailed || threadIdRef.current !== recordingThreadId) return;
+        setRecording(false);
+
         const duration = Math.min(60, Math.max(1, Math.round((Date.now() - recordStartedRef.current) / 1000)));
         const blob = new Blob(chunks, { type: (recorder.mimeType || "audio/webm").split(";")[0] });
         if (!blob.size) return;
-        if (blob.size > 8 * 1024 * 1024) { setError("Voice message exceeds 8 MB. Record a shorter message."); return; }
+        if (blob.size > 8 * 1024 * 1024) {
+          setError("Voice message exceeds 8 MB. Record a shorter message.");
+          return;
+        }
+
+        const controller = new AbortController();
+        uploadAbortRef.current = controller;
         setUploading(true);
         try {
           const form = new FormData();
-          form.append("threadId", threadId); form.append("duration", String(duration));
-          form.append("file", blob, "voice-message." + (blob.type.includes("ogg") ? "ogg" : "webm"));
-          const response = await fetch("/api/chat/upload", { method: "POST", credentials: "same-origin", body: form });
+          form.append("threadId", threadId);
+          form.append("duration", String(duration));
+          const extension = blob.type.includes("ogg") ? "ogg"
+            : blob.type.includes("mp4") ? "m4a"
+            : blob.type.includes("mpeg") ? "mp3"
+            : blob.type.includes("wav") ? "wav" : "webm";
+          form.append("file", blob, "voice-message." + extension);
+          const response = await fetch("/api/chat/upload", {
+            method: "POST",
+            credentials: "same-origin",
+            body: form,
+            signal: controller.signal
+          });
           const data = await response.json() as { filePath?: string; mimeType?: string; error?: string };
           if (!response.ok || !data.filePath) throw new Error(data.error || "Voice upload failed.");
+          if (!mountedRef.current || discardRecordingRef.current || threadIdRef.current !== recordingThreadId) return;
           const socket = socketRef.current;
           if (!socket || socket.readyState !== WebSocket.OPEN) throw new Error("Voice uploaded but chat disconnected. Reopen chat and record again.");
           socket.send(JSON.stringify({ type: "voice", filePath: data.filePath, mimeType: data.mimeType, duration }));
-        } catch (e) { setError(e instanceof Error ? e.message : "Could not send voice message."); }
-        finally { setUploading(false); }
+        } catch (e) {
+          if (mountedRef.current && !controller.signal.aborted) {
+            setError(e instanceof Error ? e.message : "Could not send voice message.");
+          }
+        } finally {
+          if (uploadAbortRef.current === controller) uploadAbortRef.current = null;
+          if (mountedRef.current) setUploading(false);
+        }
       };
-      recorderRef.current = recorder; recordStartedRef.current = Date.now(); recorder.start(); setRecording(true);
-      window.setTimeout(() => { if (recorder.state === "recording") { recorder.stop(); setRecording(false); } }, 60000);
-    } catch (e) { setError(e instanceof Error ? e.message : "Microphone access was denied."); }
+      recorder.onerror = () => {
+        recordingFailed = true;
+        if (recordTimerRef.current !== null) {
+          window.clearTimeout(recordTimerRef.current);
+          recordTimerRef.current = null;
+        }
+        stream.getTracks().forEach((track) => track.stop());
+        if (recordStreamRef.current === stream) recordStreamRef.current = null;
+        if (recorderRef.current === recorder) recorderRef.current = null;
+        if (mountedRef.current) {
+          setRecording(false);
+          setError("Voice recording stopped unexpectedly. Please try again.");
+        }
+      };
+      recorderRef.current = recorder;
+      recordStartedRef.current = Date.now();
+      recorder.start();
+      setRecording(true);
+      recordTimerRef.current = window.setTimeout(() => {
+        recordTimerRef.current = null;
+        if (recorder.state === "recording") recorder.stop();
+      }, 60000);
+    } catch (e) {
+      if (mountedRef.current) setError(e instanceof Error ? e.message : "Microphone access was denied.");
+    }
   }
 
   return <div className="chat-media-controls">

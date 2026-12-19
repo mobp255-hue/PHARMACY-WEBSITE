@@ -7,7 +7,6 @@ const required = [
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
   "SESSION_SECRET",
-  "ADMIN_SETUP_TOKEN",
   "IMAGEKIT_PRIVATE_KEY",
 ];
 
@@ -45,7 +44,9 @@ try {
   chmodSync(secretsFile, 0o600);
 
   const command = process.platform === "win32" ? "npx.cmd" : "npx";
-  const result = spawnSync(command, ["cf", "deploy", "--secrets-file", secretsFile], {
+  // The build step (npm run build) already generated Cloudflare Build Output.
+  // Reuse it here instead of rebuilding during deployment.
+  const result = spawnSync(command, ["cf", "deploy", "--prebuilt", "--secrets-file", secretsFile], {
     stdio: "inherit",
     shell: process.platform === "win32",
   });

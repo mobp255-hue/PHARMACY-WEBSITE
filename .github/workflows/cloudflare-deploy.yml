@@ -102,14 +102,13 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
-          ADMIN_SETUP_TOKEN: ${{ secrets.ADMIN_SETUP_TOKEN }}
           IMAGEKIT_PRIVATE_KEY: ${{ secrets.IMAGEKIT_PRIVATE_KEY }}
         shell: bash
         run: |
           set -euo pipefail
           set +x
 
-          required=(GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET SESSION_SECRET ADMIN_SETUP_TOKEN IMAGEKIT_PRIVATE_KEY)
+          required=(GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET SESSION_SECRET IMAGEKIT_PRIVATE_KEY)
           missing=()
           for name in "${required[@]}"; do
             if [[ -z "${!name:-}" ]]; then
@@ -128,7 +127,7 @@ jobs:
 
           node --input-type=commonjs -e '
             const fs = require("node:fs");
-            const keys = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "SESSION_SECRET", "ADMIN_SETUP_TOKEN", "IMAGEKIT_PRIVATE_KEY"];
+            const keys = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "SESSION_SECRET", "IMAGEKIT_PRIVATE_KEY"];
             const secrets = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
             fs.writeFileSync(process.argv[1], JSON.stringify(secrets), { mode: 0o600 });
           ' "$secrets_file"
