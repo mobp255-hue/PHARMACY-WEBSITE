@@ -92,7 +92,9 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
       const peer = makePeer(media);
       stream.getTracks().forEach((track) => peer.addTrack(track, stream));
       const offer = await peer.createOffer();
+      if (threadIdRef.current !== expectedThreadId) { closeCall(false); return; }
       await peer.setLocalDescription(offer);
+      if (threadIdRef.current !== expectedThreadId) { closeCall(false); return; }
       sendSignal({ kind: "offer", media, sdp: peer.localDescription ?? offer });
       setCallStatus("Calling pharmacy team… Waiting for acceptance");
     } catch (e) {
@@ -111,9 +113,13 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
       const peer = makePeer(offer.media);
       stream.getTracks().forEach((track) => peer.addTrack(track, stream));
       await peer.setRemoteDescription(offer.sdp);
+      if (threadIdRef.current !== expectedThreadId) { closeCall(false); return; }
       await flushCandidates(peer);
+      if (threadIdRef.current !== expectedThreadId) { closeCall(false); return; }
       const answer = await peer.createAnswer();
+      if (threadIdRef.current !== expectedThreadId) { closeCall(false); return; }
       await peer.setLocalDescription(answer);
+      if (threadIdRef.current !== expectedThreadId) { closeCall(false); return; }
       sendSignal({ kind: "answer", sdp: peer.localDescription ?? answer });
       pendingOfferRef.current = null; setIncoming(null); setCallStatus("Joining call…");
     } catch (e) {
