@@ -196,6 +196,7 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
   const [callMode, setCallMode] = useState<"audio" | "video" | null>(null);
   const [callStatus, setCallStatus] = useState("");
   const [incomingCall, setIncomingCall] = useState<{ callId: string; mode: "audio" | "video"; fromUserId: string; offer: RTCSessionDescriptionInit } | null>(null);
+  const incomingCallRef = useRef<{ callId: string; mode: "audio" | "video"; fromUserId: string; offer: RTCSessionDescriptionInit } | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
@@ -264,17 +265,29 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
   async function receiveSignal(signal: { signalType?: string; callId?: string; data?: any; fromUserId?: string; mode?: "audio" | "video" }) {
     if (!signal.callId || signal.fromUserId === user?.id) return;
     if (signal.signalType === "offer" && signal.data) {
-      if (callModeRef.current || incomingCall) {
+      if (callModeRef.current || incomingCallRef.current) {
         sendSignal("reject", signal.callId, { reason: "busy" });
         return;
       }
-      setIncomingCall({
+      const invitation = {
         callId: signal.callId,
-        mode: signal.mode === "video" ? "video" : "audio",
+        mode: signal.mode === "video" ? "video" as const : "audio" as const,
         fromUserId: String(signal.fromUserId ?? ""),
-        offer: signal.data as RTCSessionDescriptionInit
-      });
+        offer: (signal.data.description ?? signal.data) as RTCSessionDescriptionInit
+      };
+      incomingCallRef.current = invitation;
+      setIncomingCall(invitation);
       setCallStatus("Incoming " + (signal.mode === "video" ? "video" : "audio") + " call…");
+      return;
+    }
+    if (signal.signalType === "ice" && incomingCallRef.current?.callId === signal.callId && !callIdRef.current) {
+      if (signal.data) pendingIceRef.current.push(signal.data as RTCIceCandidateInit);
+      return;
+    }
+    if (incomingCallRef.current?.callId === signal.callId && (signal.signalType === "end" || signal.signalType === "reject")) {
+      incomingCallRef.current = null;
+      setIncomingCall(null);
+      setCallStatus("The incoming call was cancelled.");
       return;
     }
     if (signal.callId !== callIdRef.current) return;
@@ -326,6 +339,7 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
   async function acceptCall() {
     if (!incomingCall) return;
     const invitation = incomingCall;
+    incomingCallRef.current = null;
     setIncomingCall(null);
     callIdRef.current = invitation.callId;
     callModeRef.current = invitation.mode;
@@ -433,6 +447,7 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
               return;
             }
             if (incoming.type === "call-error") {
+              stopCallMedia();
               setCallStatus(String((incoming as any).message || "The other person is not connected to this chat."));
               return;
             }
@@ -482,7 +497,7 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
     </div>
     <div className="human-chat-note"><Headphones size={16} /> {adminMode ? "Reply as the pharmacy administrator." : "Messages are saved to your account so the conversation can continue. Calls connect directly between devices; if your network requires a relay, calling may not be available."}</div>
     {(callMode || incomingCall || callStatus) && <div className="call-panel" role="status">
-      {incomingCall ? <><strong>Incoming {incomingCall.mode} call</strong><div className="call-panel-actions"><button className="button button-primary" type="button" onClick={() => void acceptCall()}>Answer</button><button className="button button-outline" type="button" onClick={() => { sendSignal("reject", incomingCall.callId, { reason: "declined" }); setIncomingCall(null); setCallStatus("Call declined."); }}>Decline</button></div></>
+      {incomingCall ? <><strong>Incoming {incomingCall.mode} call</strong><div className="call-panel-actions"><button className="button button-primary" type="button" onClick={() => void acceptCall()}>Answer</button><button className="button button-outline" type="button" onClick={() => { sendSignal("reject", incomingCall.callId, { reason: "declined" }); incomingCallRef.current = null; setIncomingCall(null); setCallStatus("Call declined."); }}>Decline</button></div></>
         : <><strong>{callStatus || (callMode ? "Call in progress" : "")}</strong>{callMode && <button className="button button-outline" type="button" onClick={endCall}>End call</button>}</>}
       {callMode === "video" && <div className="call-video-grid"><video ref={remoteVideoRef} autoPlay playsInline /><video ref={localVideoRef} autoPlay muted playsInline /></div>}
       {callMode === "audio" && <audio ref={remoteAudioRef} autoPlay />}
