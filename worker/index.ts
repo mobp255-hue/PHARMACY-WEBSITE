@@ -682,10 +682,40 @@ export class ChatRoom extends DurableObject<Env> {
       const attachment = socket.deserializeAttachment() as ChatAttachment | null;
       if (!attachment || !("threadId" in attachment) || !attachment.threadId) return;
       const raw = typeof message === "string" ? message : decoder.decode(message);
-      const parsed = JSON.parse(raw) as { body?: string };
-      const body = String(parsed.body ?? "").trim().slice(0, 1800);
-      if (!body) return;
+      const parsed = JSON.parse(raw) as { body?: string; type?: string; signalType?: string; callId?: string; data?: unknown };
       const threadId = String((attachment as ChatAttachment & { threadId?: string }).threadId ?? "");
+      if (parsed.type === "call-signal") {
+        const allowedSignals = new Set(["offer", "answer", "ice", "reject", "end"]);
+        const callId = String(parsed.callId ?? "");
+        const signalType = String(parsed.signalType ?? "");
+        const dataText = JSON.stringify(parsed.data ?? null);
+        if (!/^[a-f0-9-]{36}$/i.test(callId) || !allowedSignals.has(signalType) || dataText.length > 16000) return;
+        const payload = JSON.stringify({ type: "call-signal", signalType, callId, data: parsed.data, mode: (parsed.data as { mode?: string } | null)?.mode, fromUserId: attachment.userId });
+        let recipients = 0;
+        for (const client of this.ctx.getWebSockets()) {
+          try {
+            const target = client.deserializeAttachment() as ChatAttachment | null;
+            if (target && target.userId !== attachment.userId) { client.send(payload); recipients++; }
+          } catch { /* Ignore disconnected or stale sockets. */ }
+        }
+        if (!recipients) {
+          try { socket.send(JSON.stringify({ type: "call-error", message: "The other person is not connected to this chat. Please try again later." })); } catch { /* socket closed */ }
+        }
+        return;
+      }
+      const body = String(parsed.body ?? "").trim();
+      if (!body) return;
+      const voice = (() => {
+        try {
+          const value = JSON.parse(body) as { type?: string; data?: string; mime?: string };
+          return value.type === "voice" && typeof value.data === "string" && typeof value.mime === "string" ? value : null;
+        } catch { return null; }
+      })();
+      if (voice) {
+        const allowedVoiceTypes = new Set(["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg"]);
+        const match = voice.data.match(/^data:(audio\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/i);
+        if (!allowedVoiceTypes.has(voice.mime) || !match || match[1] !== voice.mime || voice.data.length > 480000) return;
+      } else if (body.length > 1800) return;
       const id = crypto.randomUUID();
       const createdAt = new Date().toISOString();
       await this.env.DB.prepare(
