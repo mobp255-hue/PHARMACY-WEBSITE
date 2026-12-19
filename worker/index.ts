@@ -912,6 +912,14 @@ export class AiRateLimiter extends DurableObject<Env> {
       return json({ allowed: false }, 429, { "retry-after": String(retryAfter) });
     }
     await this.ctx.storage.put("assistant-rate", { window, count: count + 1 });
+    await this.ctx.storage.setAlarm((window + 2) * 60_000);
     return json({ allowed: true });
+  }
+
+  async alarm(): Promise<void> {
+    const record = await this.ctx.storage.get<{ window: number; count: number }>("assistant-rate");
+    if (!record || Date.now() >= (record.window + 2) * 60_000) {
+      await this.ctx.storage.delete("assistant-rate");
+    }
   }
 }
