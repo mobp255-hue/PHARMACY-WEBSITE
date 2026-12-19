@@ -13,6 +13,10 @@ type User = { id: string; name: string; age: number | null; isAdmin: boolean };
 type Post = { id: string; title: string; body: string; kind: "news" | "announcement"; mediaType: string | null; mediaUrl: string | null; createdAt: string };
 type DayHours = { day: string; open: string | null; close: string | null; closed: boolean };
 type Message = { id: string; userId: string; role: "customer" | "admin" | "assistant" | "user"; body: string; createdAt?: string };
+type VoicePayload = { type: "voice"; data: string; mime: string };
+function readVoicePayload(body: string): VoicePayload | null {
+  try { const value = JSON.parse(body) as Partial<VoicePayload>; return value.type === "voice" && typeof value.data === "string" && value.data.startsWith("data:audio/") && typeof value.mime === "string" ? value as VoicePayload : null; } catch { return null; }
+}
 
 async function api<T = any>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
@@ -188,8 +192,224 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("Connecting securely…");
   const [error, setError] = useState("");
+  const [recording, setRecording] = useState(false);
+  const [callMode, setCallMode] = useState<"audio" | "video" | null>(null);
+  const [callStatus, setCallStatus] = useState("");
+  const [incomingCall, setIncomingCall] = useState<{ callId: string; mode: "audio" | "video"; fromUserId: string; offer: RTCSessionDescriptionInit } | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<number | null>(null);
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement>(null);
+  const localVideoRef = useRef<HTMLVideoElement>(null);
+  const callIdRef = useRef("");
+  const callModeRef = useRef<"audio" | "video" | null>(null);
+  const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
+
+  useEffect(() => {
+    if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStream;
+    if (remoteAudioRef.current) remoteAudioRef.current.srcObject = remoteStream;
+    if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
+  }, [remoteStream, localStream, callMode]);
+
+  function sendSignal(signalType: string, callId: string, data?: unknown) {
+    if (socketRef.current?.readyState !== WebSocket.OPEN) {
+      setCallStatus("Chat connection lost. Reopen the chat before calling.");
+      return false;
+    }
+    socketRef.current.send(JSON.stringify({ type: "call-signal", signalType, callId, data }));
+    return true;
+  }
+
+  function stopCallMedia() {
+    pcRef.current?.close();
+    pcRef.current = null;
+    localStreamRef.current?.getTracks().forEach((track) => track.stop());
+    localStreamRef.current = null;
+    setLocalStream(null);
+    setRemoteStream(null);
+    setCallMode(null);
+    callModeRef.current = null;
+    callIdRef.current = "";
+    pendingIceRef.current = [];
+  }
+
+  function makePeerConnection(callId: string) {
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+    });
+    pcRef.current = pc;
+    pc.onicecandidate = (event) => {
+      if (event.candidate) sendSignal("ice", callId, event.candidate.toJSON());
+    };
+    pc.ontrack = (event) => {
+      const stream = event.streams[0];
+      if (stream) setRemoteStream(stream);
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "connected") setCallStatus("Connected directly · End-to-end media encryption active");
+      if (pc.connectionState === "failed") setCallStatus("Direct connection failed. This network may require a relay; paid fallback is disabled. You can retry.");
+      if (pc.connectionState === "disconnected") setCallStatus("Connection interrupted. Waiting for the network…");
+      if (pc.connectionState === "closed") setCallStatus("Call ended.");
+    };
+    return pc;
+  }
+
+  async function receiveSignal(signal: { signalType?: string; callId?: string; data?: any; fromUserId?: string; mode?: "audio" | "video" }) {
+    if (!signal.callId || signal.fromUserId === user?.id) return;
+    if (signal.signalType === "offer" && signal.data) {
+      if (callModeRef.current || incomingCall) {
+        sendSignal("reject", signal.callId, { reason: "busy" });
+        return;
+      }
+      setIncomingCall({
+        callId: signal.callId,
+        mode: signal.mode === "video" ? "video" : "audio",
+        fromUserId: String(signal.fromUserId ?? ""),
+        offer: signal.data as RTCSessionDescriptionInit
+      });
+      setCallStatus("Incoming " + (signal.mode === "video" ? "video" : "audio") + " call…");
+      return;
+    }
+    if (signal.callId !== callIdRef.current) return;
+    const pc = pcRef.current;
+    if (!pc) return;
+    try {
+      if (signal.signalType === "answer" && signal.data) {
+        await pc.setRemoteDescription(signal.data as RTCSessionDescriptionInit);
+        for (const candidate of pendingIceRef.current.splice(0)) await pc.addIceCandidate(candidate);
+      } else if (signal.signalType === "ice" && signal.data) {
+        const candidate = signal.data as RTCIceCandidateInit;
+        if (pc.remoteDescription) await pc.addIceCandidate(candidate);
+        else pendingIceRef.current.push(candidate);
+      } else if (signal.signalType === "reject") {
+        stopCallMedia();
+        setCallStatus("The other person declined the call.");
+      } else if (signal.signalType === "end") {
+        stopCallMedia();
+        setCallStatus("The other person ended the call.");
+      }
+    } catch {
+      setCallStatus("Call negotiation failed. Please end the call and try again.");
+    }
+  }
+
+  async function startCall(mode: "audio" | "video") {
+    if (!activeId || callModeRef.current || socketRef.current?.readyState !== WebSocket.OPEN) return;
+    const callId = crypto.randomUUID();
+    callIdRef.current = callId;
+    callModeRef.current = mode;
+    setCallMode(mode);
+    setCallStatus("Requesting microphone" + (mode === "video" ? " and camera…" : "…"));
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: mode === "video" });
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+      const pc = makePeerConnection(callId);
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      sendSignal("offer", callId, { description: pc.localDescription, mode });
+      setCallStatus("Calling… waiting for the pharmacy team to answer.");
+    } catch (e) {
+      stopCallMedia();
+      setCallStatus(e instanceof Error && e.name === "NotAllowedError" ? "Microphone or camera permission was denied." : "Could not start the call. Check your device permissions and try again.");
+    }
+  }
+
+  async function acceptCall() {
+    if (!incomingCall) return;
+    const invitation = incomingCall;
+    setIncomingCall(null);
+    callIdRef.current = invitation.callId;
+    callModeRef.current = invitation.mode;
+    setCallMode(invitation.mode);
+    setCallStatus("Connecting call…");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: invitation.mode === "video" });
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+      const pc = makePeerConnection(invitation.callId);
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      await pc.setRemoteDescription(invitation.offer);
+      for (const candidate of pendingIceRef.current.splice(0)) await pc.addIceCandidate(candidate);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendSignal("answer", invitation.callId, pc.localDescription);
+    } catch {
+      sendSignal("reject", invitation.callId, { reason: "media-permission-or-connection-error" });
+      stopCallMedia();
+      setCallStatus("Could not accept the call. Check microphone/camera permissions.");
+    }
+  }
+
+  function endCall() {
+    const id = callIdRef.current;
+    if (id) sendSignal("end", id);
+    stopCallMedia();
+    setIncomingCall(null);
+    setCallStatus("Call ended.");
+  }
+
+  async function recordVoiceMessage() {
+    if (recording) {
+      recorderRef.current?.stop();
+      return;
+    }
+    if (socketRef.current?.readyState !== WebSocket.OPEN) {
+      setError("Reconnect to the chat before recording a voice message.");
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError("Voice recording is not supported by this browser.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferred = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = preferred ? new MediaRecorder(stream, { mimeType: preferred }) : new MediaRecorder(stream);
+      recorderRef.current = recorder;
+      recordChunksRef.current = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) recordChunksRef.current.push(event.data); };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        setRecording(false);
+        if (recordTimerRef.current !== null) window.clearTimeout(recordTimerRef.current);
+        const blob = new Blob(recordChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        if (blob.size > 360 * 1024) {
+          setError("That recording is too large. Please record a shorter voice message (maximum 25 seconds).");
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const data = String(reader.result ?? "");
+          const body = JSON.stringify({ type: "voice", data, mime: blob.type || "audio/webm" });
+          if (data.length > 480000 || socketRef.current?.readyState !== WebSocket.OPEN) {
+            setError("The recording could not be sent. Please try a shorter message.");
+            return;
+          }
+          socketRef.current.send(JSON.stringify({ body }));
+          setError("");
+        };
+        reader.readAsDataURL(blob);
+      };
+      recorder.start(250);
+      setRecording(true);
+      setError("");
+      recordTimerRef.current = window.setTimeout(() => {
+        if (recorder.state === "recording") recorder.stop();
+      }, 25000);
+    } catch (e) {
+      setError(e instanceof Error && e.name === "NotAllowedError" ? "Microphone permission was denied." : "Could not access the microphone.");
+    }
+  }
+
   useEffect(() => {
     if (!user || user.age === null) return;
     let cancelled = false;
@@ -202,12 +422,20 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
         if (cancelled) return;
         setActiveId(detail.threadId); setMessages(detail.messages ?? []);
         const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
-        socket = new WebSocket(scheme + "//" + window.location.host + (adminMode ? "/api/chat/ws/" : "/api/chat/ws/") + detail.threadId);
+        socket = new WebSocket(scheme + "//" + window.location.host + "/api/chat/ws/" + detail.threadId);
         socketRef.current = socket;
         socket.onopen = () => setStatus("Connected · Messages are private");
         socket.onmessage = (event) => {
           try {
-            const incoming = JSON.parse(event.data) as Message;
+            const incoming = JSON.parse(event.data) as Message & { type?: string; signalType?: string; callId?: string; data?: any; fromUserId?: string; mode?: "audio" | "video" };
+            if (incoming.type === "call-signal") {
+              void receiveSignal(incoming);
+              return;
+            }
+            if (incoming.type === "call-error") {
+              setCallStatus(String((incoming as any).message || "The other person is not connected to this chat."));
+              return;
+            }
             if (!incoming.id) return;
             setMessages((old) => old.some((item) => item.id === incoming.id) ? old : [...old, incoming]);
           } catch { /* Ignore malformed socket messages. */ }
@@ -220,8 +448,16 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
       }
     }
     connect();
-    return () => { cancelled = true; socket?.close(); socketRef.current = null; };
+    return () => {
+      cancelled = true;
+      socket?.close();
+      socketRef.current = null;
+      if (recordTimerRef.current !== null) window.clearTimeout(recordTimerRef.current);
+      recorderRef.current?.stream?.getTracks().forEach((track) => track.stop());
+      stopCallMedia();
+    };
   }, [user?.id, user?.age, threadId, adminMode]);
+
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
   function send(event: FormEvent) {
     event.preventDefault();
@@ -230,27 +466,48 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
     socketRef.current.send(JSON.stringify({ body }));
     setDraft("");
   }
+
   if (!user) return <div className={inline ? "inline-chat-empty" : "side-panel"}><div className="panel-heading"><strong>Private pharmacist chat</strong><button className="icon-button" onClick={onClose}><X /></button></div><div className="empty-chat"><MessageCircle size={32} /><h3>Sign in to begin</h3><p>Your personal conversation is available after secure Google sign-in.</p></div></div>;
   if (user.age === null) return <div className={inline ? "inline-chat-empty" : "side-panel"}><div className="empty-chat"><UserRound size={32} /><h3>Complete your profile</h3><p>Add your age before starting a private consultation.</p></div></div>;
   const shellClass = inline ? "inline-chat" : "side-panel";
   return <div className={shellClass}>
-    <div className="panel-heading"><div className="panel-avatar"><Stethoscope size={19} /></div><div><strong>{adminMode ? "Customer conversation" : "Pharmacy team chat"}</strong><small><span className="online-dot" /> {status}</small></div>{!inline && <button className="icon-button" onClick={onClose} aria-label="Close chat"><X /></button>}</div>
-    <div className="human-chat-note"><Headphones size={16} /> {adminMode ? "Reply as the pharmacy administrator." : "Messages are saved to your account so the conversation can continue. A member of the pharmacy team will reply here; availability depends on staff hours."}</div>
+    <div className="panel-heading">
+      <div className="panel-avatar"><Stethoscope size={19} /></div>
+      <div className="chat-panel-title"><strong>{adminMode ? "Customer conversation" : "Pharmacy team chat"}</strong><small><span className="online-dot" /> {status}</small></div>
+      <div className="chat-call-actions">
+        <button className="icon-button" type="button" onClick={() => void startCall("audio")} disabled={!!callMode || !!incomingCall || !activeId} aria-label="Start audio call" title="Audio call"><PhoneCall size={17} /></button>
+        <button className="icon-button" type="button" onClick={() => void startCall("video")} disabled={!!callMode || !!incomingCall || !activeId} aria-label="Start video call" title="Video call"><Video size={17} /></button>
+      </div>
+      {!inline && <button className="icon-button" onClick={onClose} aria-label="Close chat"><X /></button>}
+    </div>
+    <div className="human-chat-note"><Headphones size={16} /> {adminMode ? "Reply as the pharmacy administrator." : "Messages are saved to your account so the conversation can continue. Calls connect directly between devices; if your network requires a relay, calling may not be available."}</div>
+    {(callMode || incomingCall || callStatus) && <div className="call-panel" role="status">
+      {incomingCall ? <><strong>Incoming {incomingCall.mode} call</strong><div className="call-panel-actions"><button className="button button-primary" type="button" onClick={() => void acceptCall()}>Answer</button><button className="button button-outline" type="button" onClick={() => { sendSignal("reject", incomingCall.callId, { reason: "declined" }); setIncomingCall(null); setCallStatus("Call declined."); }}>Decline</button></div></>
+        : <><strong>{callStatus || (callMode ? "Call in progress" : "")}</strong>{callMode && <button className="button button-outline" type="button" onClick={endCall}>End call</button>}</>}
+      {callMode === "video" && <div className="call-video-grid"><video ref={remoteVideoRef} autoPlay playsInline /><video ref={localVideoRef} autoPlay muted playsInline /></div>}
+      {callMode === "audio" && <audio ref={remoteAudioRef} autoPlay />}
+    </div>}
     <div className="conversation">
       {!messages.length && <div className="chat-intro"><div className="chat-intro-icon"><MessageCircle /></div><strong>Your conversation starts here.</strong><p>Tell the team what you need help with. Please avoid sharing ID numbers or payment information.</p></div>}
-      {messages.map((message) => <div key={message.id} className={"message-row " + (message.userId === user.id ? "message-own" : "")}>
-        <div className="message-bubble"><span className="message-author">{message.userId === user.id ? "You" : message.role === "admin" ? "Pharmacy team" : "Customer"}</span><p>{message.body}</p></div>
-      </div>)}
+      {messages.map((message) => {
+        const voice = readVoicePayload(message.body);
+        return <div key={message.id} className={"message-row " + (message.userId === user.id ? "message-own" : "")}>
+          <div className="message-bubble"><span className="message-author">{message.userId === user.id ? "You" : message.role === "admin" ? "Pharmacy team" : "Customer"}</span>
+            {voice ? <div className="voice-message"><AudioLines size={18} /><audio controls preload="metadata" src={voice.data}>Your browser cannot play this voice message.</audio></div> : <p>{message.body}</p>}
+          </div>
+        </div>;
+      })}
       {error && <p className="form-error">{error}</p>}
       <div ref={endRef} />
     </div>
     <form className="composer" onSubmit={send}>
       <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a message…" rows={2} maxLength={1800} />
+      <button className="icon-button voice-record-button" type="button" onClick={() => void recordVoiceMessage()} aria-label={recording ? "Stop recording voice message" : "Record voice message"} title={recording ? "Stop recording" : "Record voice message"}><AudioLines size={19} />{recording && <span className="recording-dot" />}</button>
       <button className="send-button" type="submit" disabled={!draft.trim() || status.startsWith("Not") || status.startsWith("Connection")} aria-label="Send message"><Send size={18} /></button>
     </form>
+    <p className="chat-size-note">{recording ? "Recording… maximum 25 seconds. Press the microphone button to stop." : "Voice messages are limited to 25 seconds and stored in the private chat. Direct calls do not use a paid relay."}</p>
   </div>;
 }
-
 function AdminPanel({ user, posts, hours, onClose, onRefresh }: {
   user: User; posts: Post[]; hours: DayHours[]; onClose: () => void; onRefresh: () => Promise<void>;
 }) {
