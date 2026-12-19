@@ -200,6 +200,10 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
     setError("The message was not confirmed as saved. Your text is still here; please try again.");
   }
   useEffect(() => {
+    pendingMessageRef.current = null;
+    setDraft("");
+    setSendingMessage(false);
+    setError("");
     if (!user || user.age === null) return;
     let cancelled = false;
     let socket: WebSocket | null = null;
