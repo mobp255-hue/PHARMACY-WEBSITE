@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ChatMediaControls } from "./ChatMediaControls";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import {
   ArrowDown, ArrowRight, ArrowUpRight, AudioLines, BadgeCheck, Bell, BookOpen,
@@ -207,7 +208,11 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
         socket.onopen = () => setStatus("Connected · Messages are private");
         socket.onmessage = (event) => {
           try {
-            const incoming = JSON.parse(event.data) as Message;
+            const incoming = JSON.parse(event.data) as Message & { type?: string; signal?: unknown };
+            if (incoming.type === "call-signal") {
+              window.dispatchEvent(new CustomEvent("mp-call-signal", { detail: { signal: incoming.signal } }));
+              return;
+            }
             if (!incoming.id) return;
             setMessages((old) => old.some((item) => item.id === incoming.id) ? old : [...old, incoming]);
           } catch { /* Ignore malformed socket messages. */ }
@@ -239,11 +244,18 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
     <div className="conversation">
       {!messages.length && <div className="chat-intro"><div className="chat-intro-icon"><MessageCircle /></div><strong>Your conversation starts here.</strong><p>Tell the team what you need help with. Please avoid sharing ID numbers or payment information.</p></div>}
       {messages.map((message) => <div key={message.id} className={"message-row " + (message.userId === user.id ? "message-own" : "")}>
-        <div className="message-bubble"><span className="message-author">{message.userId === user.id ? "You" : message.role === "admin" ? "Pharmacy team" : "Customer"}</span><p>{message.body}</p></div>
+        <div className="message-bubble"><span className="message-author">{message.userId === user.id ? "You" : message.role === "admin" ? "Pharmacy team" : "Customer"}</span>{(() => {
+          try {
+            const voice = JSON.parse(message.body) as { type?: string; url?: string; duration?: number };
+            if (voice.type === "voice" && voice.url) return <div className="voice-message"><span>Voice message · {voice.duration ?? 0}s</span><audio controls preload="none" src={voice.url} /></div>;
+          } catch { /* Plain text message. */ }
+          return <p>{message.body}</p>;
+        })()}</div>
       </div>)}
       {error && <p className="form-error">{error}</p>}
       <div ref={endRef} />
     </div>
+    <ChatMediaControls socketRef={socketRef} threadId={activeId || threadId || ""} disabled={status !== "Connected · Messages are private" || !activeId} />
     <form className="composer" onSubmit={send}>
       <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a message…" rows={2} maxLength={1800} />
       <button className="send-button" type="submit" disabled={!draft.trim() || status.startsWith("Not") || status.startsWith("Connection")} aria-label="Send message"><Send size={18} /></button>

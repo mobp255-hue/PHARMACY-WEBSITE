@@ -500,3 +500,23 @@ body, .site-shell { color: #193522; background: #f6faef; }
 .contact-hero { background:linear-gradient(135deg,#153d27,#285a32); }
 .contact-hero h1, .contact-hero p, .contact-hero .eyebrow { color:#f0f6ed; text-shadow:0 2px 18px rgba(0,0,0,.22); }
 .contact-hero-mark { background:#d9efbd; color:#285a32; }
+
+
+.chat-media-controls{padding:10px 18px 0;border-top:1px solid var(--line);background:var(--paper)}
+.chat-media-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chat-media-button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--forest);font:600 12px inherit;cursor:pointer}
+.chat-media-button:disabled{opacity:.45;cursor:not-allowed}
+.chat-media-status{font-size:12px;color:var(--muted)}
+.voice-message{display:grid;gap:6px;min-width:190px}
+.voice-message span{font-size:11px;color:var(--muted)}
+.voice-message audio{width:100%;max-width:260px;height:36px}
+.call-incoming{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px;margin-top:10px;border-radius:12px;background:var(--cream)}
+.call-incoming strong{margin-right:auto;font-size:13px}
+.call-incoming button,.call-end{border:0;border-radius:9px;padding:8px 12px;background:var(--forest);color:#fff;font:600 12px inherit;cursor:pointer}
+.call-stage{margin-top:10px;padding:10px;border-radius:14px;background:#10251a;color:#fff}
+.call-stage-top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
+.call-end{display:inline-flex;align-items:center;gap:6px;background:#a82c2c}
+.call-videos{display:grid;grid-template-columns:1fr 100px;gap:8px;margin-top:10px}
+.call-videos video{width:100%;max-height:220px;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:#000}
+.call-videos video:last-child{max-height:90px}
+@media(max-width:480px){.chat-media-controls{padding:9px 12px 0}.chat-media-button{font-size:11px;padding:8px}.call-videos{grid-template-columns:1fr 76px}}
