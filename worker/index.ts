@@ -287,7 +287,10 @@ async function handleAssistant(request: Request, env: Env, ctx: ExecutionContext
   if (!env.AI) return json({ error: "The pharmacy assistant is not configured yet." }, 503);
 
   const ipAddress = request.headers.get("cf-connecting-ip") ?? "unknown";
-  const ipDigest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(ipAddress)));
+  const rateLimitKey = await crypto.subtle.importKey(
+    "raw", encoder.encode(env.SESSION_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const ipDigest = new Uint8Array(await crypto.subtle.sign("HMAC", rateLimitKey, encoder.encode(ipAddress)));
   const limiterName = Array.from(ipDigest, (byte) => byte.toString(16).padStart(2, "0")).join("");
   try {
     const namespaces = (ctx as ExecutionContext & { exports: { AiRateLimiter: DurableObjectNamespace } }).exports;
