@@ -226,8 +226,10 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
             }
             if (incoming.error) {
               setError(incoming.error);
-              pendingMessageRef.current = null;
-              setSendingMessage(false);
+              if (incoming.clientMessageId && pendingMessageRef.current?.id === incoming.clientMessageId) {
+                pendingMessageRef.current = null;
+                setSendingMessage(false);
+              }
               return;
             }
             if (incoming.clientMessageId && pendingMessageRef.current?.id === incoming.clientMessageId) {
