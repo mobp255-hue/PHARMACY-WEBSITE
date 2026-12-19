@@ -790,7 +790,8 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   const looksLikeAsset = /\.[^/]+$/.test(path);
   if (isPageRequest && !publicPages.has(path) && !looksLikeAsset) {
     const rootUrl = new URL("/", url);
-    const appResponse = await env.ASSETS.fetch(new Request(rootUrl, request));
+    const appRequest = new Request(rootUrl.toString(), { method, headers: request.headers });
+    const appResponse = await env.ASSETS.fetch(appRequest);
     const headers = new Headers(appResponse.headers);
     headers.set("cache-control", "no-store");
     return new Response(appResponse.body, { status: 404, statusText: "Not Found", headers });
