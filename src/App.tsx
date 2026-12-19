@@ -550,7 +550,7 @@ function App() {
 
       {announced && <section className="announcement-card"><span><Bell size={17} /> PHARMACY NOTICE</span><strong>{announced.title}</strong><p>{announced.body}</p></section>}</>}
 
-      {page === "care" && <section className="intro-section section-pad" id="care">
+      {(isHomePage || page === "care") && <section className="intro-section section-pad" id="care">
         <Reveal className="section-heading"><span className="eyebrow">A LITTLE MORE PERSONAL</span><h2>Care that goes beyond <em>the counter.</em></h2><p>Healthcare feels better when information is clear and support is easy to reach. We are building a simpler way to connect with Mudamburi Pharmacy.</p></Reveal>
         <div className="care-grid">
           <Reveal className="care-card care-card-featured" delay={0.06}><div className="care-number">01 / PERSONAL SUPPORT</div><div className="care-icon"><Stethoscope size={23} /></div><h3>A real conversation.</h3><p>Start a private chat with the pharmacy team and keep your conversation in one place.</p><button className="arrow-action" onClick={openChat}>Start a conversation <ArrowUpRight size={17} /></button><div className="card-watermark"><MessageCircle /></div></Reveal>
@@ -559,12 +559,12 @@ function App() {
         </div>
       </section>}
 
-      {page === "medicine-guide" && <section className="assistant-section section-pad" id="assistant">
+      {(isHomePage || page === "medicine-guide") && <section className="assistant-section section-pad" id="assistant">
         <Reveal className="assistant-decoration"><div className="assistant-scene-glow" /><AssistantVideo /><span className="scene-caption">MEDICINE • SCIENCE • PRODUCTION</span></Reveal>
         <Reveal className="assistant-copy"><span className="eyebrow eyebrow-light">ASK. LEARN. FEEL INFORMED.</span><h2>Medicine questions deserve <em>thoughtful answers.</em></h2><p>Ask our AI pharmacy information assistant about how medicines work, medicine safety, common side effects and what to discuss with a pharmacist.</p><ul className="assistant-points"><li><CheckCircle2 size={17} /> Clear explanations, without unnecessary jargon</li><li><CheckCircle2 size={17} /> General information about medicine use and safety</li><li><CheckCircle2 size={17} /> Knows when to direct you to a human professional</li></ul><button className="button button-gold" onClick={() => setAssistantOpen(true)}>Ask the pharmacy assistant <ArrowUpRight size={17} /></button><small className="assistant-small">AI-generated information is not a diagnosis or prescription.</small></Reveal>
       </section>}
 
-      {page === "updates" && <section className="updates-section section-pad" id="updates">
+      {(isHomePage || page === "updates") && <section className="updates-section section-pad" id="updates">
         <Reveal className="section-topline"><div><span className="eyebrow">FROM THE PHARMACY</span><h2>News, notes & <em>good to know.</em></h2></div><span className="updates-side-note">Updates published by the pharmacy team</span></Reveal>
         {visibleNews.length ? <>
           <AnimatePresence mode="wait" initial={false}>
@@ -584,7 +584,7 @@ function App() {
         </> : <div className="empty-updates"><div className="empty-icon"><BookOpen size={23} /></div><div><strong>Updates will appear here.</strong><p>When the pharmacy team shares news, announcements, photos, videos or audio, you will find them in this space.</p></div></div>}
       </section>}
 
-      {page === "hours" && <section className="hours-section section-pad" id="hours">
+      {(isHomePage || page === "hours") && <section className="hours-section section-pad" id="hours">
         <div className="hours-card">
           <Reveal className="hours-intro"><span className="eyebrow eyebrow-light">PLAN YOUR VISIT</span><h2>Here when you <em>need us.</em></h2><p>Our published opening schedule is kept up to date by the pharmacy administrator.</p><div className="hours-contact-hint"><Clock3 size={17} /><span>Times are shown in Zimbabwe time (CAT).</span></div></Reveal>
           <Reveal className="hours-table" delay={0.12}>
