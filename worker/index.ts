@@ -520,7 +520,8 @@ async function handleUpdateHours(request: Request, env: Env): Promise<Response> 
   const expectedDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const validTime = (value: unknown) => value === null || (typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value));
   for (const [index, day] of body.hours.entries()) {
-    if (day.day !== expectedDays[index] || !validTime(day.open) || !validTime(day.close) || typeof day.closed !== "boolean") {
+    if (!day || typeof day !== "object" ||
+        day.day !== expectedDays[index] || !validTime(day.open) || !validTime(day.close) || typeof day.closed !== "boolean") {
       return json({ error: "One or more opening-hour entries are invalid or out of order." }, 400);
     }
     if (day.closed && (day.open !== null || day.close !== null)) {
