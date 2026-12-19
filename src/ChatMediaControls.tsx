@@ -173,6 +173,36 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
     };
   }, []);
 
+  useEffect(() => {
+    return () => {
+      discardRecordingRef.current = true;
+      if (recordTimerRef.current !== null) {
+        window.clearTimeout(recordTimerRef.current);
+        recordTimerRef.current = null;
+      }
+      uploadAbortRef.current?.abort();
+      uploadAbortRef.current = null;
+      const recorder = recorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        try { recorder.stop(); } catch { /* The recorder may already be stopping. */ }
+      }
+      recorderRef.current = null;
+      recordStreamRef.current?.getTracks().forEach((track) => track.stop());
+      recordStreamRef.current = null;
+
+      if (mountedRef.current) {
+        closeCall(Boolean(peerRef.current || pendingOfferRef.current));
+        setRecording(false);
+        setUploading(false);
+      } else {
+        peerRef.current?.close();
+        peerRef.current = null;
+        localRef.current?.getTracks().forEach((track) => track.stop());
+        localRef.current = null;
+      }
+    };
+  }, [threadId]);
+
   async function toggleRecording() {
     setError("");
     if (recording) {
