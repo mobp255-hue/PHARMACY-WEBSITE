@@ -117,17 +117,27 @@ The repository includes a GitHub Actions workflow that runs the TypeScript check
 
 The workflow verifies the token type and active status, then checks access to the configured account before running `cf deploy`. It does not print the token. **Do not apply Client IP Address Filtering to the deployment token unless you can reliably allow GitHub's hosted runner egress addresses**; those addresses are not fixed, and Cloudflare will reject deployment requests when the runner IP is outside the token's allow-list. The token verification endpoint does not apply IP filtering, so a token can verify as active while other API requests are blocked. When either deployment secret is absent, CI still checks and builds the site but skips deployment. GitHub Actions secrets are the secure deployment handoff: the workflow writes them to a temporary, permission-restricted file and Cloudflare installs them as Worker secrets. Never put secret values in source files or frontend code.
 
-## Cloudflare Workers Builds preview command
+## Cloudflare Workers Builds configuration
 
-This repository uses Cloudflare Vite plugin v2, `cloudflare.config.ts` and the `cf` CLI. For every Cloudflare Worker connected to this repository, set **Settings → Build → Preview command** to:
+This repository's production Worker is **`mudamburi-pharmacy`**. It uses Cloudflare Vite plugin v2, `cloudflare.config.ts` and the `cf` CLI.
 
-```sh
-npx cf previews deploy
-```
+In Cloudflare, open **Workers & Pages → mudamburi-pharmacy → Settings → Build** and confirm:
 
-Do not use the default `npx wrangler preview` command for this project, and do not add a separate `wrangler.jsonc` just to configure Previews. Vite plugin v2 reads `cloudflare.config.ts`; Wrangler configuration files are not used by this project. The Preview command is a Workers Builds setting stored in Cloudflare, not in this repository. Save the setting for each connected Worker so pull request Preview builds use the supported `cf` CLI.
+| Setting | Value |
+|---|---|
+| Production branch | `main` |
+| Enable Preview Builds | On |
+| Build command | `npm run build` |
+| Deploy command | `npm run deploy` |
+| Preview command | `npx cf previews deploy` |
 
-The production Deploy command and the GitHub Actions production workflow are separate settings and should remain unchanged.
+The Deploy command uses `scripts/deploy.mjs` to pass runtime secrets securely and reuse the already-created Vite Build Output. The Preview command is separate: non-`main` branches should run Previews, not the production Deploy command.
+
+Configure any required Preview-only variables, secrets and bindings in Cloudflare's Preview settings. Do not expose production credentials or the production D1 database to untrusted Preview builds.
+
+Do not use the default `npx wrangler preview` command for this project, and do not add a `wrangler.jsonc` just to configure Previews. Vite plugin v2 reads `cloudflare.config.ts`; Wrangler configuration files are not used by this project. The Build, Deploy, Preview and branch-control settings are stored in Cloudflare Workers Builds, not in this repository.
+
+The repository configuration deliberately keeps the canonical Worker name as `mudamburi-pharmacy`. A second Worker named `pharmacy-website` that is connected to the same repository is a separate Cloudflare project; it cannot use this repository's canonical Worker configuration without a name/configuration conflict. Do not rename the production Worker or force-upload this configuration to that second Worker. If `pharmacy-website` is no longer serving a separate application, disconnect its Git integration rather than deleting the Worker or changing the production project's name.
 
 ## Custom domain
 
