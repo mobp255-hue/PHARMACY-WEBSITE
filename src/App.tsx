@@ -495,6 +495,55 @@ function ContactPage() {
   </main>;
 }
 
+function PrivacyPage() {
+  return <main className="contact-page privacy-page">
+    <section className="contact-hero">
+      <span className="eyebrow">YOUR INFORMATION</span>
+      <h1>Privacy, with <em>clarity.</em></h1>
+      <p>This notice explains what Mudamburi Pharmacy's website processes when you sign in, contact the team or use the medicine information assistant.</p>
+      <span className="contact-hero-mark" aria-hidden="true"><ShieldCheck size={22} /></span>
+    </section>
+    <section className="contact-content">
+      <article className="contact-details-card">
+        <span className="eyebrow">ACCOUNT INFORMATION</span>
+        <h2>Google sign-in and your profile</h2>
+        <p>Google is used to verify your sign-in. The website stores your Google account subject identifier, profile name and the age you provide. The sign-in request also asks Google for your email address so the Worker can recognize the pharmacy's designated administrator. The email address is not stored in the website's customer profile table.</p>
+      </article>
+      <article className="contact-details-card">
+        <span className="eyebrow">PRIVATE CONVERSATIONS</span>
+        <h2>Chat messages and voice recordings</h2>
+        <p>Messages sent in the pharmacy team chat are stored in the website database so the customer and pharmacy team can continue the conversation. Voice recordings are stored as private media files with access limited through the chat service. Playback links are time-limited. Do not send national identity numbers, payment details or information that is not needed to answer your question.</p>
+      </article>
+      <article className="contact-details-card">
+        <span className="eyebrow">MEDICINE INFORMATION ASSISTANT</span>
+        <h2>Questions sent to AI</h2>
+        <p>Questions submitted to the medicine information assistant are sent to Cloudflare Workers AI to generate a response. The website does not save that assistant conversation as part of your customer account. The conversation remains in the open browser panel and is cleared when you close it. Avoid entering information that identifies you or another patient.</p>
+      </article>
+      <article className="contact-details-card">
+        <span className="eyebrow">SERVICE PROVIDERS</span>
+        <h2>Who helps operate the website?</h2>
+        <p>Google provides identity verification. Cloudflare provides website hosting, the database, real-time chat infrastructure and AI processing. ImageKit stores uploaded pharmacy media and private voice recordings. These providers process information as needed to provide their respective services.</p>
+      </article>
+      <article className="contact-details-card">
+        <span className="eyebrow">RETENTION AND YOUR REQUESTS</span>
+        <h2>Access, correction or deletion</h2>
+        <p>Customer chat history and associated voice recordings do not currently have an automatic deletion schedule. To request access, correction or deletion of your account information or conversation records, contact the pharmacy team. Requests require manual handling and may be subject to legitimate record-keeping or legal requirements.</p>
+        <p><strong>Contact:</strong> <a href="mailto:mudamburipharm23@gmail.com">mudamburipharm23@gmail.com</a></p>
+      </article>
+      <article className="contact-details-card">
+        <span className="eyebrow">SESSION SECURITY</span>
+        <h2>Keeping your account private</h2>
+        <p>When you sign in, the website sets a secure, HttpOnly session cookie that expires after seven days. Sign out when using a shared device. The website does not collect payment-card information.</p>
+        <p>This notice describes the website's current behavior. The pharmacy should review it periodically and confirm its data-handling practices and applicable legal obligations.</p>
+      </article>
+    </section>
+    <section className="contact-bottom">
+      <h2>Your health information deserves care.</h2>
+      <p>For medicine advice, please speak directly with a qualified pharmacist.</p>
+    </section>
+  </main>;
+}
+
 function App() {
   const [user, setUser] = useState<User | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -545,12 +594,52 @@ function App() {
   const hoursReady = hours.every((day) => day.closed || (day.open && day.close));
   const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
   const isContactPage = currentPath === "/contact";
+  const isPrivacyPage = currentPath === "/privacy";
   const page = currentPath === "/" ? "home"
     : currentPath === "/care" ? "care"
     : currentPath === "/medicine-guide" ? "medicine-guide"
     : currentPath === "/updates" ? "updates"
-    : currentPath === "/hours" ? "hours" : "not-found";
+    : currentPath === "/hours" ? "hours"
+    : currentPath === "/privacy" ? "privacy" : "not-found";
   const isHomePage = page === "home";
+  const pageMetadata = useMemo(() => {
+    const pages: Record<string, { title: string; description: string; indexable: boolean }> = {
+      "/": { title: "Mudamburi Pharmacy | Pharmacy in Chivi, Zimbabwe", description: "Visit Mudamburi Pharmacy in Chivi, Zimbabwe. Explore pharmacy care, medicine information, news, opening hours and ways to contact our team.", indexable: true },
+      "/care": { title: "Our Care | Mudamburi Pharmacy", description: "Learn how Mudamburi Pharmacy helps the Chivi community connect with the pharmacy team and find clear medicine information.", indexable: true },
+      "/medicine-guide": { title: "Medicine Guide | Mudamburi Pharmacy", description: "Explore general medicine information and ask the Mudamburi Pharmacy information assistant questions to discuss with a pharmacist.", indexable: true },
+      "/updates": { title: "Pharmacy News and Updates | Mudamburi Pharmacy", description: "Read the latest pharmacy news, announcements and helpful updates from Mudamburi Pharmacy in Chivi.", indexable: true },
+      "/hours": { title: "Opening Hours | Mudamburi Pharmacy", description: "Check the published opening schedule for Mudamburi Pharmacy in Chivi, Zimbabwe.", indexable: true },
+      "/contact": { title: "Contact Mudamburi Pharmacy | Chivi, Zimbabwe", description: "Find Mudamburi Pharmacy in Chivi, Zimbabwe, and contact the team by phone, WhatsApp or email.", indexable: true },
+      "/privacy": { title: "Privacy Notice | Mudamburi Pharmacy", description: "Read how Mudamburi Pharmacy's website handles Google sign-in, customer chats, voice recordings and medicine assistant questions.", indexable: true }
+    };
+    return pages[currentPath] ?? { title: "Page Not Found | Mudamburi Pharmacy", description: "The requested page could not be found.", indexable: false };
+  }, [currentPath]);
+  useEffect(() => {
+    document.title = pageMetadata.title;
+    const updateMeta = (selector: string, attribute: "name" | "property", key: string, content: string) => {
+      let element = document.head.querySelector(selector) as HTMLMetaElement | null;
+      if (!element) {
+        element = document.createElement("meta");
+        element.setAttribute(attribute, key);
+        document.head.appendChild(element);
+      }
+      element.content = content;
+    };
+    updateMeta('meta[name="description"]', "name", "description", pageMetadata.description);
+    updateMeta('meta[property="og:title"]', "property", "og:title", pageMetadata.title);
+    updateMeta('meta[property="og:description"]', "property", "og:description", pageMetadata.description);
+    updateMeta('meta[property="og:url"]', "property", "og:url", "https://mudamburipharmacy.co.zw" + (pageMetadata.indexable ? currentPath : "/"));
+    updateMeta('meta[name="twitter:title"]', "name", "twitter:title", pageMetadata.title);
+    updateMeta('meta[name="twitter:description"]', "name", "twitter:description", pageMetadata.description);
+    updateMeta('meta[name="robots"]', "name", "robots", pageMetadata.indexable ? "index, follow, max-image-preview:large" : "noindex, nofollow");
+    let canonical = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!canonical) {
+      canonical = document.createElement("link");
+      canonical.rel = "canonical";
+      document.head.appendChild(canonical);
+    }
+    canonical.href = "https://mudamburipharmacy.co.zw" + (pageMetadata.indexable ? currentPath : "/");
+  }, [currentPath, pageMetadata]);
   const sectionHref = (id: string) => ({
     care: "/care", assistant: "/medicine-guide", updates: "/updates", hours: "/hours"
   } as Record<string, string>)[id] ?? "/";
@@ -574,7 +663,7 @@ function App() {
       <button className="mobile-menu-button" onClick={() => setMobileMenu((v) => !v)} aria-label="Toggle navigation">{mobileMenu ? <X /> : <Menu />}</button>
     </header>
 
-    {isContactPage ? <ContactPage /> : page === "not-found" ? <main className="route-not-found"><section className="closing-section section-pad"><div className="closing-inner"><span className="eyebrow">PAGE NOT FOUND</span><h2>We could not find <em>that page.</em></h2><p>The page may have moved. Return to the pharmacy home page to continue.</p><a className="button button-primary" href="/">Back to home <ArrowRight size={16} /></a></div></section></main> : <main>
+    {isContactPage ? <ContactPage /> : isPrivacyPage ? <PrivacyPage /> : page === "not-found" ? <main className="route-not-found"><section className="closing-section section-pad"><div className="closing-inner"><span className="eyebrow">PAGE NOT FOUND</span><h2>We could not find <em>that page.</em></h2><p>The page may have moved. Return to the pharmacy home page to continue.</p><a className="button button-primary" href="/">Back to home <ArrowRight size={16} /></a></div></section></main> : <main>
       {isHomePage && <><section className="hero-section">
         <LandingVideo />
         <div className="hero-video-overlay" />
@@ -653,7 +742,7 @@ function App() {
       </section>}
     </main>}
 
-    <footer className="site-footer"><div className="footer-main"><Brand light /><p>Thoughtful pharmacy care, clear medicine information and a simpler way to connect.</p><div className="footer-quick"><a href={sectionHref("care")}>Our care</a><a href={sectionHref("assistant")}>Medicine guide</a><a href={sectionHref("updates")}>Updates</a><a href={sectionHref("hours")}>Opening hours</a><a href="/contact">Contact us</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Mudamburi Pharmacy. All rights reserved.</span><span className="footer-disclaimer">AI information is educational and does not replace professional care.</span></div></footer>
+    <footer className="site-footer"><div className="footer-main"><Brand light /><p>Thoughtful pharmacy care, clear medicine information and a simpler way to connect.</p><div className="footer-quick"><a href={sectionHref("care")}>Our care</a><a href={sectionHref("assistant")}>Medicine guide</a><a href={sectionHref("updates")}>Updates</a><a href={sectionHref("hours")}>Opening hours</a><a href="/contact">Contact us</a><a href="/privacy">Privacy</a></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Mudamburi Pharmacy. All rights reserved.</span><span className="footer-disclaimer">AI information is educational and does not replace professional care.</span></div></footer>
 
     <div className="floating-actions"><button className="float-assistant" onClick={() => setAssistantOpen(true)} aria-label="Open AI pharmacy assistant"><SparklesIcon size={20} /></button><button className="float-chat" onClick={openChat} aria-label="Open pharmacy live chat"><MessageCircle size={21} /><span>Chat</span></button></div>
 
