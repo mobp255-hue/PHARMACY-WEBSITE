@@ -177,7 +177,7 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
       <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask a medicine question…" rows={2} maxLength={2200} />
       <button className="send-button" type="submit" disabled={busy || !draft.trim()} aria-label="Send question"><Send size={18} /></button>
     </form>
-    <p className="panel-footnote">This assistant conversation is temporary and is cleared when you close this panel. Your questions are sent to Cloudflare Workers AI to generate replies. Do not share ID numbers, payment details or sensitive personal health information.</p>
+    <p className="panel-footnote">This assistant conversation is temporary and is cleared when you close this panel. Your questions are sent to Cloudflare Workers AI to generate replies. A hashed network identifier is used briefly to limit abuse of this service. Do not share ID numbers, payment details or sensitive personal health information.</p>
   </motion.aside>;
 }
 
