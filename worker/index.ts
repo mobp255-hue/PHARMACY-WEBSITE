@@ -534,6 +534,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   const path = url.pathname;
   const method = request.method.toUpperCase();
 
+  const discovery = discoveryResponse(path, method);
+  if (discovery) return discovery;
+
   if (path === "/api/health" && method === "GET") return json({ ok: true, service: "mudamburi-pharmacy" });
   if (path === "/api/public/content" && method === "GET") return publicContent(env);
   if (path === "/api/me" && method === "GET") return json({ user: await getAuth(request, env) });
@@ -566,9 +569,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
     return handleUpdateHours(request, env);
   }
-  if (path === "/api/admin/upload-auth" && method === "POST") {
+  if (path === "/api/admin/upload" && method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
-    return handleUploadAuth(request, env);
+    return handleMediaUpload(request, env);
   }
   if (path === "/api/admin/news" && method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
