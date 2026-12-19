@@ -20,6 +20,8 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
   const mountedRef = useRef(false);
   const discardRecordingRef = useRef(false);
   const recordStartedRef = useRef(0);
+  const threadIdRef = useRef(threadId);
+  threadIdRef.current = threadId;
   const peerRef = useRef<RTCPeerConnection | null>(null);
   const localRef = useRef<MediaStream | null>(null);
   const pendingOfferRef = useRef<Signal | null>(null);
@@ -69,19 +71,24 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
     return peer;
   }
 
-  async function getLocalMedia(media: "audio" | "video") {
+  async function getLocalMedia(media: "audio" | "video", expectedThreadId: string) {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser does not support microphone or camera access. Use the latest browser over HTTPS.");
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: media === "video" });
+    if (threadIdRef.current !== expectedThreadId) {
+      stream.getTracks().forEach((track) => track.stop());
+      throw new Error("The selected conversation changed. Please start the call again.");
+    }
     localRef.current = stream; setLocalStream(stream);
     return stream;
   }
 
   async function startCall(media: "audio" | "video") {
+    const expectedThreadId = threadId;
     setError("");
     try {
       const socket = socketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN) throw new Error("Connect to chat before starting a call.");
-      const stream = await getLocalMedia(media);
+      const stream = await getLocalMedia(media, expectedThreadId);
       const peer = makePeer(media);
       stream.getTracks().forEach((track) => peer.addTrack(track, stream));
       const offer = await peer.createOffer();
@@ -95,11 +102,12 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
   }
 
   async function acceptCall() {
+    const expectedThreadId = threadId;
     const offer = pendingOfferRef.current;
     if (!offer?.sdp || !offer.media) return;
     setError("");
     try {
-      const stream = await getLocalMedia(offer.media);
+      const stream = await getLocalMedia(offer.media, expectedThreadId);
       const peer = makePeer(offer.media);
       stream.getTracks().forEach((track) => peer.addTrack(track, stream));
       await peer.setRemoteDescription(offer.sdp);
@@ -217,8 +225,9 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
     }
     try {
       if (!navigator.mediaDevices?.getUserMedia || !("MediaRecorder" in window)) throw new Error("Voice recording is not supported by this browser.");
+      const recordingThreadId = threadId;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!mountedRef.current) {
+      if (!mountedRef.current || threadIdRef.current !== recordingThreadId) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
@@ -237,7 +246,7 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
           window.clearTimeout(recordTimerRef.current);
           recordTimerRef.current = null;
         }
-        if (!mountedRef.current || discardRecordingRef.current || recordingFailed) return;
+        if (!mountedRef.current || discardRecordingRef.current || recordingFailed || threadIdRef.current !== recordingThreadId) return;
         setRecording(false);
 
         const duration = Math.min(60, Math.max(1, Math.round((Date.now() - recordStartedRef.current) / 1000)));
@@ -268,7 +277,7 @@ export function ChatMediaControls({ socketRef, threadId, disabled = false }: Pro
           });
           const data = await response.json() as { filePath?: string; mimeType?: string; error?: string };
           if (!response.ok || !data.filePath) throw new Error(data.error || "Voice upload failed.");
-          if (!mountedRef.current || discardRecordingRef.current) return;
+          if (!mountedRef.current || discardRecordingRef.current || threadIdRef.current !== recordingThreadId) return;
           const socket = socketRef.current;
           if (!socket || socket.readyState !== WebSocket.OPEN) throw new Error("Voice uploaded but chat disconnected. Reopen chat and record again.");
           socket.send(JSON.stringify({ type: "voice", filePath: data.filePath, mimeType: data.mimeType, duration }));
