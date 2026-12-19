@@ -280,32 +280,12 @@ function AdminPanel({ user, posts, hours, onClose, onRefresh }: {
         if (media.size > maxUploadBytes) {
           throw new Error(isVideo ? "Videos must be 100 MB or smaller on the current media plan." : "Images and audio files must be 24 MB or smaller on the current media plan.");
         }
-        const auth = await api<{ token: string; expire: number; signature: string; publicKey: string; folder: string }>(
-          "/api/admin/upload-auth",
-          { method: "POST", body: JSON.stringify({}) }
-        );
         const form = new FormData();
         form.append("file", media);
-        form.append("fileName", media.name);
-        form.append("token", auth.token);
-        form.append("expire", String(auth.expire));
-        form.append("signature", auth.signature);
-        form.append("publicKey", auth.publicKey);
-        form.append("folder", auth.folder);
-        form.append("useUniqueFileName", "true");
-        form.append("overwriteFile", "false");
-        const response = await fetch("https://upload.imagekit.io/api/v1/files/upload", { method: "POST", body: form });
-        const responseText = await response.text();
-        let result: { fileId?: string; url?: string; message?: string; error?: { message?: string } } = {};
-        try {
-          result = JSON.parse(responseText) as typeof result;
-        } catch {
-          const contentType = response.headers.get("content-type") || "unknown content type";
-          throw new Error(`Image upload service returned an unexpected response (HTTP ${response.status}, ${contentType}). Please try again; if it continues, check the ImageKit upload configuration.`);
-        }
-        if (!response.ok || !result.fileId || !result.url) {
-          throw new Error(result.message ?? result.error?.message ?? "ImageKit could not upload this file.");
-        }
+        const result = await api<{ fileId: string; url: string }>("/api/admin/upload", {
+          method: "POST",
+          body: form
+        });
         uploaded = {
           key: JSON.stringify({ provider: "imagekit", fileId: result.fileId, url: result.url }),
           mediaType: media.type
