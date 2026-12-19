@@ -500,17 +500,13 @@ function App() {
   const isHomePage = page === "home";
   const sectionHref = (id: string) => ({
     care: "/care", assistant: "/medicine-guide", updates: "/updates", hours: "/hours"
-  }[id] ?? "/");
+  } as Record<string, string>)[id] ?? "/";
 
   return <div className="site-shell" id="top">
     <div className="announcement-strip"><span className="strip-dot" />Thoughtful care. Clear answers. A healthier everyday.</div>
     <header className="site-header">
       <Brand />
       <nav className={"main-nav " + (mobileMenu ? "nav-open" : "")}>
-        <a href={sectionHref("care")} onClick={() => setMobileMenu(false)}>Our care</a>
-        <a href={sectionHref("assistant")} onClick={() => setMobileMenu(false)}>Medicine guide</a>
-        <a href={sectionHref("updates")} onClick={() => setMobileMenu(false)}>Updates</a>
-        <a href={sectionHref("hours")} onClick={() => setMobileMenu(false)}>Opening hours</a>
         <a href={sectionHref("care")} onClick={() => setMobileMenu(false)} aria-current={page === "care" ? "page" : undefined}>Our care</a>
         <a href={sectionHref("assistant")} onClick={() => setMobileMenu(false)} aria-current={page === "medicine-guide" ? "page" : undefined}>Medicine guide</a>
         <a href={sectionHref("updates")} onClick={() => setMobileMenu(false)} aria-current={page === "updates" ? "page" : undefined}>Updates</a>
