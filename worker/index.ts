@@ -721,6 +721,15 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   const path = url.pathname;
   const method = request.method.toUpperCase();
 
+  // No MCP or A2A agent resources are published by this pharmacy website.
+  // Return a real 404 rather than SPA fallback HTML at ARD's well-known paths.
+  if ((path === "/.well-known/ard.json" || path === "/.well-known/ai-catalog.json") && (method === "GET" || method === "HEAD")) {
+    return new Response(method === "HEAD" ? null : "Not Found", {
+      status: 404,
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" }
+    });
+  }
+
   const discovery = discoveryResponse(path, method);
   if (discovery) return discovery;
 
@@ -806,16 +815,42 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   return env.ASSETS.fetch(request);
 }
 
+function withSecurityHeaders(response: Response): Response {
+  if (response.status === 101) return response;
+  const headers = new Headers(response.headers);
+  headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("x-frame-options", "DENY");
+  headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  headers.set("permissions-policy", "camera=(self), microphone=(self), geolocation=(), payment=()");
+  headers.set("cross-origin-opener-policy", "same-origin-allow-popups");
+  headers.set("cross-origin-resource-policy", "same-origin");
+  if ((headers.get("content-type") ?? "").includes("text/html")) {
+    headers.set("content-security-policy", [
+      "default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'none'",
+      "form-action 'self'", "script-src 'self'", "script-src-attr 'none'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "img-src 'self' data: blob: https://images.unsplash.com https://ik.imagekit.io https://*.googleusercontent.com",
+      "media-src 'self' blob: https://videos.pexels.com https://ik.imagekit.io",
+      "connect-src 'self' wss: stun: https://upload.imagekit.io https://ik.imagekit.io",
+      "frame-src https://www.youtube-nocookie.com https://www.google.com https://maps.google.com",
+      "upgrade-insecure-requests", "require-trusted-types-for 'script'", "trusted-types react"
+    ].join("; "));
+  }
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
       const incomingUrl = new URL(request.url);
       if (incomingUrl.hostname === "www.mudamburipharmacy.co.zw") {
         incomingUrl.hostname = "mudamburipharmacy.co.zw";
-        return new Response(null, {
+        return withSecurityHeaders(new Response(null, {
           status: 308,
           headers: { location: incomingUrl.toString(), "cache-control": "public, max-age=3600" }
-        });
+        }));
       }
       const response = await route(request, env, ctx);
       const url = new URL(request.url);
@@ -825,12 +860,12 @@ export default {
         headers.append("Link", '</openapi.json>; rel="service-desc"');
         headers.append("Link", '</api-docs>; rel="service-doc"');
         headers.append("Link", '</site-description.json>; rel="describedby"');
-        return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+        return withSecurityHeaders(new Response(response.body, { status: response.status, statusText: response.statusText, headers }));
       }
-      return response;
+      return withSecurityHeaders(response);
     } catch (error) {
       console.error("Mudamburi request failed:", error);
-      return json({ error: "Something went wrong. Please try again." }, 500);
+      return withSecurityHeaders(json({ error: "Something went wrong. Please try again." }, 500));
     }
   }
 };
