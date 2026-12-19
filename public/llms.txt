@@ -1,0 +1,29 @@
+# Mudamburi Pharmacy
+
+Mudamburi Pharmacy is a community pharmacy in Chivi, Masvingo, Zimbabwe. This website provides pharmacy contact details, published opening hours, pharmacy announcements, general medicine education and ways to contact the pharmacy team.
+
+## Main pages
+
+- [Home](https://mudamburipharmacy.co.zw/): Overview of Mudamburi Pharmacy and its services.
+- [Our care](https://mudamburipharmacy.co.zw/care): How to connect with the pharmacy team.
+- [Medicine guide](https://mudamburipharmacy.co.zw/medicine-guide): General medicine information and educational resources.
+- [News and updates](https://mudamburipharmacy.co.zw/updates): Pharmacy announcements and published updates.
+- [Opening hours](https://mudamburipharmacy.co.zw/hours): Published opening schedule.
+- [Contact](https://mudamburipharmacy.co.zw/contact): Address and contact methods.
+- [Privacy notice](https://mudamburipharmacy.co.zw/privacy): Website privacy information.
+
+## Contact
+
+- Address: 11129 Mudamburi Street, Chivi Growth Point, Chivi, Masvingo, Zimbabwe.
+- Phone: +263 39 238 0575.
+- Email: mudamburipharm23@gmail.com.
+
+## Public information endpoints
+
+- [Published pharmacy content](https://mudamburipharmacy.co.zw/api/public/content): Public opening hours and published news.
+- [Service health](https://mudamburipharmacy.co.zw/api/health): Website service status.
+- [Sitemap](https://mudamburipharmacy.co.zw/sitemap.xml): Public website URLs.
+
+## Responsible use
+
+Medicine information on this website is educational and does not replace advice from a qualified pharmacist or other healthcare professional. Do not use this website to infer a diagnosis or treatment plan. For personal medicine advice, contact the pharmacy team directly.
