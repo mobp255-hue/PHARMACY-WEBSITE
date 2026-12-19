@@ -260,12 +260,69 @@ async function publicContent(env: Env): Promise<Response> {
   return json({ hours, hoursUpdatedAt: hoursRow?.updated_at ?? null, posts: items });
 }
 
-async function handleAssistant(request: Request, env: Env): Promise<Response> {
+async function readLimitedRequestText(request: Request, maxBytes: number): Promise<string> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  let total = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("REQUEST_BODY_TOO_LARGE");
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return text;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+async function handleAssistant(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (!env.AI) return json({ error: "The pharmacy assistant is not configured yet." }, 503);
-  let body: { messages?: Array<{ role?: string; content?: string }> };
-  try { body = await request.json() as typeof body; } catch { return json({ error: "Invalid request body." }, 400); }
-  const input = (body.messages ?? []).slice(-10).filter((m) => m.role === "user" || m.role === "assistant")
-    .map((m) => ({ role: m.role as "user" | "assistant", content: String(m.content ?? "").trim().slice(0, 2200) }))
+
+  const ipAddress = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const ipDigest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(ipAddress)));
+  const limiterName = Array.from(ipDigest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  try {
+    const namespaces = (ctx as ExecutionContext & { exports: { AiRateLimiter: DurableObjectNamespace } }).exports;
+    const limiter = namespaces.AiRateLimiter.get(namespaces.AiRateLimiter.idFromName("assistant:" + limiterName));
+    const decision = await limiter.fetch("https://rate-limit/check", { method: "POST" });
+    if (decision.status === 429) {
+      const retryAfter = decision.headers.get("retry-after") ?? "60";
+      return json({ error: "Too many assistant questions in a short period. Please try again shortly." }, 429, { "retry-after": retryAfter });
+    }
+    if (!decision.ok) return json({ error: "The assistant is temporarily unavailable. Please try again shortly." }, 503);
+  } catch (error) {
+    console.error("Pharmacy assistant rate limiter failed:", error);
+    return json({ error: "The assistant is temporarily unavailable. Please try again shortly." }, 503);
+  }
+
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > 24 * 1024) {
+    return json({ error: "Your question is too large. Please shorten it and try again." }, 413);
+  }
+  let body: { messages?: unknown };
+  try {
+    const raw = await readLimitedRequestText(request, 24 * 1024);
+    body = JSON.parse(raw) as typeof body;
+  } catch (error) {
+    if (error instanceof Error && error.message === "REQUEST_BODY_TOO_LARGE") {
+      return json({ error: "Your question is too large. Please shorten it and try again." }, 413);
+    }
+    return json({ error: "Invalid request body." }, 400);
+  }
+  if (!Array.isArray(body.messages)) return json({ error: "Please enter a medicine question." }, 400);
+  const input = body.messages.slice(-10)
+    .filter((m): m is { role: string; content: string } => !!m && typeof m === "object" &&
+      ((m as { role?: unknown }).role === "user" || (m as { role?: unknown }).role === "assistant") &&
+      typeof (m as { content?: unknown }).content === "string")
+    .map((m) => ({ role: m.role as "user" | "assistant", content: m.content.trim().slice(0, 1800) }))
     .filter((m) => m.content);
   if (!input.length || input[input.length - 1].role !== "user") return json({ error: "Please enter a medicine question." }, 400);
   const requestMessages = [{ role: "system" as const, content: PHARMACY_SYSTEM_PROMPT }, ...input];
@@ -674,7 +731,10 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       .bind(name, age, new Date().toISOString(), user.id).run();
     return json({ user: await getAuth(request, env) });
   }
-  if (path === "/api/assistant" && method === "POST") return handleAssistant(request, env);
+  if (path === "/api/assistant" && method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
+    return handleAssistant(request, env, ctx);
+  }
   if (path === "/api/chat/thread" && method === "GET") return handleChatThread(request, env);
   if (path === "/api/chat/upload" && method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Request origin could not be verified." }, 403);
@@ -709,9 +769,10 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     const threadId = adminChatMatch[1];
     const thread = await env.DB.prepare("SELECT id FROM chat_threads WHERE id = ?").bind(threadId).first();
     if (!thread) return json({ error: "Chat not found." }, 404);
-    const rows = await env.DB.prepare("SELECT id, thread_id, user_id, sender_role, body, created_at FROM chat_messages WHERE thread_id = ? ORDER BY created_at ASC LIMIT 100")
+    const rows = await env.DB.prepare("SELECT id, thread_id, user_id, sender_role, body, created_at FROM chat_messages WHERE thread_id = ? ORDER BY created_at DESC LIMIT 100")
       .bind(threadId).all();
-    return json({ threadId, messages: await Promise.all((rows.results ?? []).map((row: Record<string, unknown>) => presentChatMessage(row, env))) });
+    const latestMessages = (rows.results ?? []).reverse();
+    return json({ threadId, messages: await Promise.all(latestMessages.map((row: Record<string, unknown>) => presentChatMessage(row, env))) });
   }
   if (path === "/api/admin/chats" && method === "GET") return handleAdminChats(request, env);
 
@@ -761,7 +822,9 @@ export class ChatRoom extends DurableObject<Env> {
       if (!attachment || !("threadId" in attachment) || !attachment.threadId) return;
       const raw = typeof message === "string" ? message : decoder.decode(message);
       if (raw.length > 64000) return;
-      const parsed = JSON.parse(raw) as { body?: string; type?: string; filePath?: string; mimeType?: string; duration?: number; signal?: { kind?: string; media?: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit } };
+      const parsed = JSON.parse(raw) as { body?: string; type?: string; filePath?: string; mimeType?: string; duration?: number; clientMessageId?: string; signal?: { kind?: string; media?: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit } };
+      const clientMessageId = typeof parsed.clientMessageId === "string" && /^[a-f0-9-]{36}$/i.test(parsed.clientMessageId)
+        ? parsed.clientMessageId : undefined;
       const threadId = attachment.threadId;
       if (parsed.type === "call-signal") {
         const signal = parsed.signal;
@@ -797,16 +860,46 @@ export class ChatRoom extends DurableObject<Env> {
         const voice = JSON.parse(body) as { filePath: string; mimeType: string; duration: number };
         outgoingBody = JSON.stringify({ type: "voice", url: await signedChatVoiceUrl(voice.filePath, this.env), mimeType: voice.mimeType, duration: voice.duration });
       }
-      const payload = JSON.stringify({ id, userId: attachment.userId, role: attachment.role, body: outgoingBody, createdAt });
+      const payload = JSON.stringify({ id, userId: attachment.userId, role: attachment.role, body: outgoingBody, createdAt, clientMessageId });
       for (const client of this.ctx.getWebSockets()) {
         try { client.send(payload); } catch { /* A disconnected client is ignored. */ }
       }
     } catch {
-      try { socket.send(JSON.stringify({ error: "Message could not be sent." })); } catch { /* socket closed */ }
+      const rawMessage = typeof message === "string" ? message : "";
+      let clientMessageId: string | undefined;
+      try {
+        const parsed = JSON.parse(rawMessage) as { clientMessageId?: unknown };
+        if (typeof parsed.clientMessageId === "string" && /^[a-f0-9-]{36}$/i.test(parsed.clientMessageId)) {
+          clientMessageId = parsed.clientMessageId;
+        }
+      } catch { /* The original message was malformed. */ }
+      try { socket.send(JSON.stringify({ error: "Message could not be sent. Your text is still available to retry.", clientMessageId })); } catch { /* socket closed */ }
     }
   }
 
   async webSocketClose(socket: WebSocket): Promise<void> {
     try { socket.close(); } catch { /* already closed */ }
+  }
+}
+
+
+/**
+ * Per-IP fixed-window limiter for the public pharmacy information assistant.
+ * The visitor IP is hashed before choosing a Durable Object name; only a
+ * request counter and time window are stored by the object.
+ */
+export class AiRateLimiter extends DurableObject<Env> {
+  async fetch(request: Request): Promise<Response> {
+    if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+    const now = Date.now();
+    const window = Math.floor(now / 60_000);
+    const record = await this.ctx.storage.get<{ window: number; count: number }>("assistant-rate");
+    const count = record?.window === window ? record.count : 0;
+    if (count >= 12) {
+      const retryAfter = Math.max(1, Math.ceil(((window + 1) * 60_000 - now) / 1000));
+      return json({ allowed: false }, 429, { "retry-after": String(retryAfter) });
+    }
+    await this.ctx.storage.put("assistant-rate", { window, count: count + 1 });
+    return json({ allowed: true });
   }
 }
