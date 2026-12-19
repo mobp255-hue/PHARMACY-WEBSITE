@@ -5,6 +5,8 @@ export default defineConfig({
   worker: {
     name: "mudamburi-pharmacy",
     entrypoint,
+    workersDev: false,
+    previewUrls: false,
     domains: ["mudamburipharmacy.co.zw", "www.mudamburipharmacy.co.zw"],
     compatibilityDate: "2026-12-15",
     compatibilityFlags: ["nodejs_compat"],
@@ -14,7 +16,10 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
-      DB: bindings.d1({ name: "mudamburi-pharmacy" }),
+      DB: bindings.d1({
+        id: "fdd6a876-ddf7-4642-b7cf-ba3553d9fedd",
+        name: "mudamburi-pharmacy",
+      }),
       AI: bindings.ai({ dev: { remote: true } }),
       AI_MODEL: bindings.text("@cf/openai/gpt-oss-120b"),
       IMAGEKIT_URL_ENDPOINT: bindings.text("https://ik.imagekit.io/5yuzbftiw"),
