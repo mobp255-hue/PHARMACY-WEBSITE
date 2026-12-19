@@ -7,7 +7,7 @@ A premium, responsive React website for Mudamburi Pharmacy, designed to run on C
 - **React + Vite** for the website and premium responsive user experience.
 - **Cloudflare Workers** for the website API and application runtime.
 - **Cloudflare D1** for customer profiles, news, announcements, opening hours and chat transcripts.
-- **ImageKit** for uploaded photographs, videos and audio, with server-generated upload signatures and Cloudflare Worker authorization.
+- **ImageKit** for uploaded photographs, videos and audio, with Worker-mediated uploads and short-lived signed playback links for private voice recordings.
 - **Cloudflare Durable Objects** for real-time pharmacist/customer chat.
 - **Cloudflare Workers AI** for the medicine information assistant.
 - **Google OpenID Connect** requests `openid profile email`; the verified email is checked transiently to recognize the designated administrator and is not stored in the customer profile table.
@@ -23,7 +23,7 @@ There is no Supabase dependency. The current Cloudflare Vite plugin uses `cloudf
 - Google sign-in and sign-up.
 - Customer profile asks for **name and age only**. Google email is requested during sign-in only so the Worker can recognize the designated administrator; it is not stored in the customer profile table.
 - Private customer-to-pharmacy live chat with Durable Object WebSocket delivery and D1-persisted conversation history.
-- A pharmacy information AI assistant for general medicine and pharmaceutical questions.
+- A pharmacy information AI assistant for general medicine and pharmaceutical questions, with a per-IP rate limit and bounded request size.
 - One administrator account, enforced by a singleton D1 table. Only that account can publish, upload media, edit opening hours and reply to customer chats.
 
 ## Local development
