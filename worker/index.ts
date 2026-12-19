@@ -927,13 +927,21 @@ export class AiRateLimiter extends DurableObject<Env> {
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
     const now = Date.now();
     const window = Math.floor(now / 60_000);
-    const record = await this.ctx.storage.get<{ window: number; count: number }>("assistant-rate");
-    const count = record?.window === window ? record.count : 0;
-    if (count >= 12) {
-      const retryAfter = Math.max(1, Math.ceil(((window + 1) * 60_000 - now) / 1000));
-      return json({ allowed: false }, 429, { "retry-after": String(retryAfter) });
+    const decision = await this.ctx.storage.transaction(async (transaction) => {
+      const record = await transaction.get<{ window: number; count: number }>("assistant-rate");
+      const count = record?.window === window ? record.count : 0;
+      if (count >= 12) {
+        return {
+          allowed: false,
+          retryAfter: Math.max(1, Math.ceil(((window + 1) * 60_000 - now) / 1000))
+        };
+      }
+      await transaction.put("assistant-rate", { window, count: count + 1 });
+      return { allowed: true, retryAfter: 0 };
+    });
+    if (!decision.allowed) {
+      return json({ allowed: false }, 429, { "retry-after": String(decision.retryAfter) });
     }
-    await this.ctx.storage.put("assistant-rate", { window, count: count + 1 });
     await this.ctx.storage.setAlarm((window + 2) * 60_000);
     return json({ allowed: true });
   }
