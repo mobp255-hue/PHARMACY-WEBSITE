@@ -219,6 +219,7 @@ function LiveChatPanel({ user, onClose, threadId, adminMode = false, inline = fa
     if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
   }, [remoteStream, localStream, callMode]);
 
+  // Signalling uses the authenticated chat socket; media itself stays peer-to-peer.
   function sendSignal(signalType: string, callId: string, data?: unknown) {
     if (socketRef.current?.readyState !== WebSocket.OPEN) {
       setCallStatus("Chat connection lost. Reopen the chat before calling.");
